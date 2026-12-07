@@ -78,6 +78,7 @@
                               upsertRestContinuous = (row.restBreak && row.restBreak.continuousMinutes) || ''
                               upsertRestBreak = (row.restBreak && row.restBreak.breakMinutes) || ''
                               upsertRestTolerance = (row.restBreak && row.restBreak.toleranceMinutes) || ''
+                              upsertPreferredBroadcastMode = row.preferredBroadcastMode || DEFAULT_PREFERRED_BROADCAST_MODE
                               upsertReassignPolicy = (row.autoAssign && row.autoAssign.reassignPolicy) || DEFAULT_REASSIGN_POLICY
                               upsertTurnoverMinutes = (row.turnover && row.turnover.minutes != null) ? String(row.turnover.minutes) : String(DEFAULT_TURNOVER_MINUTES)
                               upsertSmsNotifyEnabled = !(row.smsNotify && row.smsNotify.enabled === false)
@@ -454,6 +455,16 @@
             </div>
           </div>
 
+          <h6 style="white-space: nowrap; margin-left: 12px!important; align-self: flex-start;">
+            {{ $t('user_store.preferred_broadcast.field') }}&nbsp;:
+          </h6>
+          <div>
+            <div v-for="mode in preferredBroadcastModes" :key="mode" class="q-mb-xs">
+              <q-radio v-model="upsertPreferredBroadcastMode" :val="mode" color="grey-10" size="37px"
+                       :label="$t(`user_store.preferred_broadcast.mode.${mode}`)"/>
+            </div>
+          </div>
+
           <!-- ClassPass 直连：配了账号密码 + venue，该店的 block 就不再经谷歌日历，
                而是直接下发到 ClassPass（是否真的走直连还取决于后端 sync-mode）。
                三个字段各占一行网格，与上面的基础字段同构：标签走左列 h6，输入框只带 placeholder -->
@@ -708,6 +719,9 @@ const DEFAULT_REASSIGN_POLICY = 'NONE'
 // NEW_ONLY（只排新单）：同 NONE，另外新单进来时不顺带安置已有的待分配单（2026-11-09）
 const reassignPolicyList = ['FREE', 'KEEP_SPECIAL', 'NONE', 'NEW_ONLY']
 const upsertReassignPolicy = ref(DEFAULT_REASSIGN_POLICY)
+const DEFAULT_PREFERRED_BROADCAST_MODE = 'ALL_CHANGES'
+const preferredBroadcastModes = [DEFAULT_PREFERRED_BROADCAST_MODE, 'NEW_ONLY']
+const upsertPreferredBroadcastMode = ref(DEFAULT_PREFERRED_BROADCAST_MODE)
 // 整理时间（分钟）：出参已是生效值（未配置按 5），这里只做兜底；留空提交 null = 清空配置回落默认，填 0 = 关闭
 const DEFAULT_TURNOVER_MINUTES = 5
 const upsertTurnoverMinutes = ref(String(DEFAULT_TURNOVER_MINUTES))
@@ -843,6 +857,7 @@ function clearUpsertParam() {
   upsertRestBreak.value = ""
   upsertRestTolerance.value = ""
   upsertReassignPolicy.value = DEFAULT_REASSIGN_POLICY
+  upsertPreferredBroadcastMode.value = DEFAULT_PREFERRED_BROADCAST_MODE
   upsertTurnoverMinutes.value = String(DEFAULT_TURNOVER_MINUTES)
   upsertSmsNotifyEnabled.value = true
   upsertClassPassEmail.value = ""
@@ -933,6 +948,7 @@ function upsertData() {
         breakMinutes: Number(upsertRestBreak.value) || 0,
         toleranceMinutes: Number(upsertRestTolerance.value) || 0,
       },
+      preferredBroadcastMode: upsertPreferredBroadcastMode.value,
       // 整块提交；后端不传才是「不改」，空串=清空回落默认
       autoAssign: {
         reassignPolicy: upsertReassignPolicy.value,
