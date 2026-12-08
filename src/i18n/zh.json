@@ -852,6 +852,23 @@
       "no_recording": "没有 Twilio 通话 SID，取不到录音",
       "vapi_transcript": "Vapi 转写（它那边语音识别的版本，裁判不用）"
     },
+    "edit": {
+      "corrected": "人工已修正 · {user} · {time}",
+      "awaiting": "已申请重判，当前显示人工结论。",
+      "rejudge_failed": "重判失败，已保留人工结论",
+      "original": "查看修正前的 AI 原判",
+      "confirm_rejudge": "新的 AI 评判成功后将替换当前人工结论。重判失败则保留人工结果。确定重判吗？",
+      "conclusion": "结论",
+      "tags": "标签",
+      "summary": "一句话结论",
+      "turn": "轮次（选填）",
+      "criterion": "判据",
+      "issue": "问题描述",
+      "remove": "删除此问题",
+      "add": "添加问题",
+      "severity_conflict": "请核对结论与严重度。未通过须选严重；通过且没有问题时应选无。有问题时，总严重度至少达到最严重的一项。",
+      "invalid_problem": "请填写每条问题的判据和描述。轮次可留空，填写时须为非负整数。"
+    },
     "ops_dialog": {
       "title": "处理标记",
       "status_label": "处理状态",

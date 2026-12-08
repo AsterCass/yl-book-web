@@ -108,7 +108,7 @@
       {{ $t('book_ai_call_review.note') }}
     </div>
 
-    <cask-complex-table :custom-table-operation="tableAiCallReviewOperation" :table-base-info="tableAiCallReview"
+    <cask-complex-table :custom-table-operation="reviewOperations" :table-base-info="tableAiCallReview"
                         :table-data="tableData"
                         :table-dynamic-data="tableDynamicData"
                         class="full-width"
@@ -278,13 +278,27 @@
 
             <!-- 裁判评判 -->
             <h6 class="q-mt-lg" style="white-space: nowrap;">{{ $t('book_ai_call_review.detail.verdict') }}&nbsp;:</h6>
-            <template v-if="detail.reviewStatus === AiCallReviewStatusEnum.REVIEWED.code">
+            <template v-if="detail.reviewStatus === AiCallReviewStatusEnum.REVIEWED.code || detail.correctedBy">
               <div class="q-mt-xs">
                 <span :style="`color: ${detail.passNameWebColorName}; font-weight: 600`">{{ detail.passName }}</span>
                 <span v-if="detail.severityName" class="q-ml-md" style="opacity: .8">
                   {{ $t('book_ai_call_review.detail.severity') }}: {{ detail.severityName }}
                 </span>
               </div>
+              <template v-if="detail.correctedBy">
+                <div class="q-mt-xs text-weight-medium">{{ t('book_ai_call_review.edit.corrected', {user: detail.correctedBy, time: detail.correctedAt}) }}</div>
+                <div v-if="detail.reviewStatus === AiCallReviewStatusEnum.REJUDGE.code">{{ t('book_ai_call_review.edit.awaiting') }}</div>
+                <div v-else-if="detail.reviewError" class="text-negative">{{ t('book_ai_call_review.edit.rejudge_failed') }} · {{ detail.reviewError }}</div>
+                <details v-if="detail.originalVerdict" class="q-my-sm">
+                  <summary>{{ t('book_ai_call_review.edit.original') }}</summary>
+                  <div>{{ t(detail.originalVerdict.pass ? 'book_ai_call_review.pass_true' : 'book_ai_call_review.pass_false') }}
+                    · {{ AiCallReviewSeverityEnum.fromCode(detail.originalVerdict.severity)?.name }}</div>
+                  <div>{{ detail.originalVerdict.tags?.join(' / ') }}</div>
+                  <div style="white-space:pre-wrap">{{ detail.originalVerdict.summary }}</div>
+                  <div style="white-space:pre-wrap">{{ t('book_ai_call_review.detail.did') }} · {{ detail.originalVerdict.did }}</div>
+                  <div v-for="(p,i) in detail.originalVerdict.problems" :key="i" style="white-space:pre-wrap">[{{ p.turn ?? '–' }}] {{ p.criterion }} · {{ AiCallReviewSeverityEnum.fromCode(p.severity)?.name }} · {{ p.issue }}</div>
+                </details>
+              </template>
               <div v-if="detail.judgeModel" class="q-mt-xs" style="opacity: .5; font-size: .78rem;">
                 {{ detail.judgeModel }}<span v-if="detail.judgeEffort"> / {{ detail.judgeEffort }}</span>
                 <span v-if="detail.criteriaVersion"> / {{ detail.criteriaVersion }}</span> · {{ detail.reviewedAt }}
@@ -339,10 +353,10 @@
             <div v-if="detail.opsRemark" class="q-mt-xs" style="white-space: pre-wrap; font-size: .9rem;">{{ detail.opsRemark }}</div>
 
             <div class="row q-mt-md" style="gap: .6rem;">
-              <q-btn class="shadow-1 component-outline-btn-grow" no-caps unelevated @click="openOps(detail)">
+              <q-btn v-if="canUpdate" class="shadow-1 component-outline-btn-grow" no-caps unelevated @click="openOps(detail)">
                 {{ $t('book_ai_call_review.ops_dialog.title') }}
               </q-btn>
-              <q-btn v-if="detail.rejudgeOp" class="shadow-1 component-outline-btn-grow" no-caps unelevated
+              <q-btn v-if="canUpdate && detail.rejudgeOp" class="shadow-1 component-outline-btn-grow" no-caps unelevated
                      :loading="rejudging" @click="openRejudge(detail)">
                 {{ $t('book_ai_call_review.detail.rejudge') }}
               </q-btn>
@@ -362,14 +376,14 @@
     <!-- 运营标记弹窗：处理状态 + 备注（保存空内容即清空），写法同预约管理的分配弹窗 -->
     <q-dialog :model-value="showOps" transition-hide="fade" no-backdrop-dismiss no-shake
               transition-show="fade" @hide="showOps = false">
-      <q-card class="component-cask-dialog-judgement-std" style="max-width: 2000px !important">
+      <q-card class="component-cask-dialog-judgement-std" style="width: 46rem; max-width: 95vw !important">
         <h5 style="font-weight: 600!important; margin-left: .5rem !important;">
           {{ $t('book_ai_call_review.ops_dialog.title') }}
         </h5>
 
         <q-separator class="component-separator-base" inset spaced="1rem"/>
 
-        <div class="q-ma-md" style="min-width: 25rem">
+        <div class="q-ma-md">
           <h6>{{ $t('book_ai_call_review.ops_dialog.status_label') }}&nbsp;:</h6>
           <q-select v-model="opsStatus" :menu-offset="[0, 5]" :options="opsStatusOptions"
                     class="component-outline-input-grow q-mt-sm"
@@ -379,6 +393,31 @@
           <h6 class="q-mt-md">{{ $t('book_ai_call_review.ops_dialog.remark_label') }}&nbsp;:</h6>
           <q-input v-model="opsRemark" class="component-outline-input-grow q-mt-sm" dense outlined
                    :placeholder="t('book_ai_call_review.ops_dialog.remark_placeholder')"/>
+          <template v-if="opsVerdict">
+            <q-separator spaced="lg"/>
+            <div class="row q-col-gutter-sm">
+              <q-select class="col-6" outlined dense emit-value map-options v-model="opsVerdict.pass"
+                        :label="t('book_ai_call_review.edit.conclusion')" :options="passOptions"/>
+              <q-select class="col-6" outlined dense emit-value map-options v-model="opsVerdict.severity"
+                        :label="t('book_ai_call_review.detail.severity')" :options="severityOptions"/>
+            </div>
+            <q-select class="q-mt-md" outlined dense multiple use-chips v-model="opsVerdict.tags"
+                      :options="opsTags" :label="t('book_ai_call_review.edit.tags')"/>
+            <q-input class="q-mt-md" outlined dense autogrow v-model="opsVerdict.summary" :label="t('book_ai_call_review.edit.summary')"/>
+            <q-input class="q-mt-md" outlined dense autogrow v-model="opsVerdict.did" :label="t('book_ai_call_review.detail.did')"/>
+            <h6 class="q-mt-md">{{ t('book_ai_call_review.detail.problems') }}</h6>
+            <div v-for="(p,index) in opsVerdict.problems" :key="index" class="q-mt-md">
+              <div class="row q-col-gutter-sm">
+                <q-input class="col-4" outlined dense type="number" min="0" step="1" v-model.number="p.turn" :label="t('book_ai_call_review.edit.turn')"/>
+                <q-input class="col-4" outlined dense v-model="p.criterion" :label="t('book_ai_call_review.edit.criterion')" placeholder="C0–C10"/>
+                <q-select class="col-4" outlined dense emit-value map-options v-model="p.severity" :options="problemSeverityOptions" :label="t('book_ai_call_review.detail.severity')"/>
+              </div>
+              <q-input class="q-mt-sm" outlined dense autogrow v-model="p.issue" :label="t('book_ai_call_review.edit.issue')"/>
+              <q-btn flat dense no-caps color="negative" :label="t('book_ai_call_review.edit.remove')" @click="opsVerdict.problems.splice(index,1)"/>
+            </div>
+            <q-btn outline dense no-caps class="q-mt-sm" :label="t('book_ai_call_review.edit.add')"
+                   @click="opsVerdict.problems.push({turn:null, criterion:'', severity:'minor', issue:''})"/>
+          </template>
         </div>
 
         <div class="row q-mt-xl q-mb-md justify-evenly">
@@ -402,7 +441,7 @@
                           :callback-method="onConfirmRejudge"
                           :dialog-judgment-data="{
                             title: t('book_ai_call_review.rejudge_dialog.title'),
-                            content: t('book_ai_call_review.rejudge_dialog.content'),
+                            content: t(rejudgeRow?.correctedBy ? 'book_ai_call_review.edit.confirm_rejudge' : 'book_ai_call_review.rejudge_dialog.content'),
                             falseLabel: t('book_ai_call_review.rejudge_dialog.cancel'),
                             trueLabel: t('book_ai_call_review.rejudge_dialog.confirm'),
                           }"
@@ -413,8 +452,9 @@
 
 <script setup>
 
-import {onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {useI18n} from 'vue-i18n'
+import {useGlobalStateStore} from '@/utils/global-state.js'
 import {notifyTopPositive, notifyTopWarning} from "@/utils/notification-tools.js";
 import CaskComplexTable from "@/ui/components/CaskComplexTable.vue";
 import CaskDatePicker from "@/ui/components/CaskDatePicker.vue";
@@ -423,6 +463,7 @@ import {
   bookAiCallReviewDetail,
   bookAiCallReviewList,
   bookAiCallReviewOps,
+  bookAiCallReviewEditForm,
   bookAiCallReviewRecording,
   bookAiCallReviewRejudge
 } from "@/api/book.js";
@@ -438,6 +479,11 @@ import {
 } from "@/constants/enums/book.js";
 
 const {t, locale} = useI18n()
+const globalState = useGlobalStateStore()
+const canUpdate = computed(() => globalState.hasPermission('book:ai-call-review:update'))
+const reviewOperations = computed(() => tableAiCallReviewOperation.filter(op => op.name !== 'ops' || canUpdate.value))
+const severityOptions = AiCallReviewSeverityEnum.toSelectForm()
+const problemSeverityOptions = severityOptions.filter(option => option.value !== 'none')
 
 // 筛选：通话日期区间（默认不限）+ 复盘状态 / 结论 / 处理状态 / 结束方式 + 来电号码 / 关键词
 const selectStartDate = ref("")
@@ -855,24 +901,53 @@ const opsRemark = ref("")
 // 保存中：按钮 loading 防重复提交
 const opsSaving = ref(false)
 
+const opsVersion = ref(null)
+const opsVerdict = ref(null)
+const opsTags = ref([])
+let openedVerdict = ''
+let opsRequest = 0
+
 function openOps(row) {
-  opsId.value = row.id
-  const statusEnum = AiCallReviewOpsStatusEnum.fromCode(row.opsStatus)
-  // q-select 选项形状与筛选下拉一致（toSelectForm 的 {label, value}）
-  opsStatus.value = statusEnum ? {label: statusEnum.name, value: statusEnum.code} : null
-  opsRemark.value = row.opsRemark || ''
-  showOps.value = true
+  if (!canUpdate.value) return
+  const request = ++opsRequest
+  bookAiCallReviewEditForm(row.id).then(res => {
+    const form = res?.data?.data
+    if (!form || request !== opsRequest || !canUpdate.value) return
+    opsId.value = row.id
+    opsVersion.value = form.editVersion
+    opsStatus.value = AiCallReviewOpsStatusEnum.fromCodeToSelectFrom(form.opsStatus)
+    opsRemark.value = form.opsRemark || ''
+    opsTags.value = form.tagOptions
+    opsVerdict.value = form.verdict || null
+    openedVerdict = JSON.stringify(opsVerdict.value)
+    showOps.value = true
+  })
 }
 
 function saveOps() {
-  if (opsSaving.value || !opsStatus.value) {
-    return
+  if (!canUpdate.value || opsSaving.value || !opsStatus.value) return
+  let verdict
+  if (opsVerdict.value && JSON.stringify(opsVerdict.value) !== openedVerdict) {
+    verdict = {...opsVerdict.value, problems: opsVerdict.value.problems.map(p => ({...p, turn: p.turn === '' ? null : p.turn}))}
+    if ((!verdict.pass && verdict.severity !== 'major') ||
+        (verdict.pass && !verdict.problems.length && verdict.severity !== 'none') ||
+        (verdict.problems.length && verdict.severity === 'none') ||
+        (verdict.problems.some(p => p.severity === 'major') && verdict.severity !== 'major')) {
+      notifyTopWarning(t('book_ai_call_review.edit.severity_conflict'))
+      return
+    }
+    if (verdict.problems.some(p => !p.criterion?.trim() || !p.issue?.trim() ||
+        (p.turn != null && (!Number.isInteger(p.turn) || p.turn < 0)))) {
+      notifyTopWarning(t('book_ai_call_review.edit.invalid_problem'))
+      return
+    }
   }
   opsSaving.value = true
-  // 备注空内容原样提交=清空
   bookAiCallReviewOps(opsId.value, {
+    editVersion: opsVersion.value,
     opsStatus: opsStatus.value.value,
     opsRemark: opsRemark.value,
+    verdict,
   }).then(res => {
     if (!res || !res.data) {
       return
@@ -914,6 +989,7 @@ const rejudgeRow = ref(null)
 const rejudging = ref(false)
 
 function openRejudge(row) {
+  if (!canUpdate.value) return
   rejudgeRow.value = row
   showRejudge.value = true
 }
@@ -925,7 +1001,7 @@ function onConfirmRejudge(confirmed) {
   }
   const row = rejudgeRow.value
   rejudging.value = true
-  bookAiCallReviewRejudge(row.id).then(res => {
+  bookAiCallReviewRejudge(row.id, row.editVersion).then(res => {
     if (!res || !res.data) {
       return
     }

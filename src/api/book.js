@@ -356,6 +356,10 @@ export function bookAiCallReviewDetail(id) {
 }
 
 // AI 通话复盘运营标记：body {opsStatus, opsRemark}。opsStatus：0=未查看 / 1=已处理 / 2=误判 / 3=待发送挽留 / 4=已发送挽留；备注空=清空
+export function bookAiCallReviewEditForm(id) {
+    return serviceShiro({url: `/book/ai-call-review/ops/${id}`, method: 'get'})
+}
+
 export function bookAiCallReviewOps(id, body) {
     return serviceShiro({
         url: `/book/ai-call-review/ops/${id}`,
@@ -365,9 +369,10 @@ export function bookAiCallReviewOps(id, body) {
 }
 
 // AI 通话复盘要求重判：只对已复盘 / 复盘失败且客户说过话的记录；下一轮定时裁判（每小时）重判并覆盖原评判
-export function bookAiCallReviewRejudge(id) {
+export function bookAiCallReviewRejudge(id, editVersion) {
     return serviceShiro({
         url: `/book/ai-call-review/rejudge/${id}`,
+        params: {editVersion},
         method: 'post',
     })
 }
