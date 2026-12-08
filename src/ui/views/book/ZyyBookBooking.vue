@@ -197,11 +197,8 @@
                               showOperation = true
                             }
                             if(name === 'delete') {
-                              toOpId = row.id
-                              toOpTitle = $t('book_booking.dialog.delete.title')
-                              toOpDesc = $t('book_booking.dialog.delete.content', { name: row.name })
-                              toOpFunc = deleteData
-                              showOperation = true
+                              cancelRow = row
+                              showCancel = true
                             }
                           }"
                         @enterSearch="selectData()"
@@ -310,6 +307,7 @@
       </q-card>
     </q-dialog>
 
+    <booking-cancel-dialog v-model="showCancel" :booking="cancelRow" @cancelled="onCancelled"/>
     <cask-dialog-judgment v-model="showOperation"
                           :callback-method="isTrue => { showOperation = false; if (isTrue) toOpFunc() }"
                           :dialog-judgment-data="{ title: toOpTitle, content: toOpDesc, falseLabel: $t('book_booking.dialog.common.cancel'), trueLabel: $t('book_booking.dialog.common.confirm') }"
@@ -336,12 +334,12 @@ import {notifyTopPositive, notifyTopWarning} from "@/utils/notification-tools.js
 import {useI18n} from 'vue-i18n'
 import {date} from "quasar";
 import CaskComplexTable from "@/ui/components/CaskComplexTable.vue";
+import BookingCancelDialog from "@/ui/components/BookingCancelDialog.vue";
 import CaskDialogJudgment from "@/ui/components/CaskDialogJudgment.vue";
 import CaskBookDetailDialog from "@/ui/components/CaskBookDetailDialog.vue";
 import {tableBook, tableBookOperation} from "@/tables/book.js";
 import {
   bookAssign,
-  bookDelete,
   bookDetail,
   bookExport,
   bookExportRelated,
@@ -624,17 +622,11 @@ function isStarted(bookingTime) {
   return Date.now() >= startDate.getTime()
 }
 
-function deleteData() {
-  if (!toOpId.value) {
-    notifyTopWarning(t('validation.insufficient_parameters'))
-  }
-  bookDelete(toOpId.value).then(res => {
-    if (!res || !res.data) {
-      return
-    }
-    notifyTopPositive(t('notify.cancel_success'))
-    selectData(true)
-  })
+const cancelRow = ref(null)
+const showCancel = ref(false)
+function onCancelled() {
+  notifyTopPositive(t('notify.cancel_success'))
+  selectData(true)
 }
 
 // 当前筛选条件（列表查询与导出共用，导出不带分页参数）

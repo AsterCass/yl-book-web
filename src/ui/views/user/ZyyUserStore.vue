@@ -85,6 +85,7 @@
                               upsertClassPassEmail = (row.classPass && row.classPass.email) || ''
                               upsertClassPassVenueId = (row.classPass && row.classPass.venueId) || ''
                               upsertClassPassPassword = (row.classPass && row.classPass.password) || ''
+                              openHappyTime(row)
                               loadStoreResources(row.id)
                               isNew = false;
                               showUpsert = true
@@ -465,6 +466,30 @@
             </div>
           </div>
 
+          <h6 class="q-ml-sm">Happy Time</h6>
+          <div class="column q-gutter-sm">
+            <q-toggle v-model="happyTime.enabled" :label="$t('user_store.happy_time.enabled')"/>
+            <q-input v-model="happyTime.maxPercentOff" type="number" step="any" suffix="%" outlined dense
+                     :label="$t('user_store.happy_time.discount')"/>
+            <q-input v-model.number="happyTime.capacityPercent" type="number" min="1" max="100" step="1"
+                     suffix="%" outlined dense :label="$t('user_store.happy_time.capacity')"/>
+            <q-select v-model="happyTime.skillIds" multiple use-chips emit-value map-options outlined dense
+                      :options="happyTimeSkills" option-value="id" option-label="name" :loading="loadingHappyTimeSkills"
+                      :label="$t('user_store.happy_time.services')"/>
+            <q-input v-model="happyTime.noShowCutoff" outlined dense type="time"
+                     :label="$t('user_store.happy_time.no_show_cutoff')"/>
+            <q-input :model-value="(happyTime.excludedDates || []).join(', ')" outlined dense readonly
+                     :label="$t('user_store.happy_time.excluded')">
+              <template #append>
+                <q-btn flat round dense icon="event" :aria-label="$t('user_store.happy_time.excluded')">
+                  <q-popup-proxy>
+                    <q-date v-model="happyTime.excludedDates" multiple mask="YYYY-MM-DD"/>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+          </div>
+
           <!-- ClassPass 直连：配了账号密码 + venue，该店的 block 就不再经谷歌日历，
                而是直接下发到 ClassPass（是否真的走直连还取决于后端 sync-mode）。
                三个字段各占一行网格，与上面的基础字段同构：标签走左列 h6，输入框只带 placeholder -->
@@ -625,7 +650,7 @@ import {useI18n} from 'vue-i18n'
 import CaskComplexTable from "@/ui/components/CaskComplexTable.vue";
 import CaskDialogJudgment from "@/ui/components/CaskDialogJudgment.vue";
 import {tableStore, tableStoreOperation} from "@/tables/store.js";
-import {classPassTestLogin, storeCreate, storeList, storeUpdate} from "@/api/store.js";
+import {classPassTestLogin, storeCreate, storeHappyTimeSkills, storeList, storeUpdate} from "@/api/store.js";
 import {bookSpecialRemarkCreate, bookSpecialRemarkListSimple} from "@/api/book.js";
 import {storeResourceDelete, storeResourceList, storeResourceSave} from "@/api/store-resource.js";
 import {CommonStatusEnum, TimezoneOptEnum} from "@/constants/enums/common.js";
@@ -719,6 +744,24 @@ const DEFAULT_REASSIGN_POLICY = 'NONE'
 // NEW_ONLY（只排新单）：同 NONE，另外新单进来时不顺带安置已有的待分配单（2026-11-09）
 const reassignPolicyList = ['FREE', 'KEEP_SPECIAL', 'NONE', 'NEW_ONLY']
 const upsertReassignPolicy = ref(DEFAULT_REASSIGN_POLICY)
+const defaultHappyTime = () => ({enabled: false, maxPercentOff: 30, capacityPercent: 50, skillIds: [], excludedDates: [], noShowCutoff: "22:00"})
+const happyTime = ref(defaultHappyTime())
+const happyTimeSkills = ref([])
+const loadingHappyTimeSkills = ref(false)
+let initialHappyTime = ''
+
+function openHappyTime(row) {
+  const settings = row.happyTime || defaultHappyTime()
+  happyTime.value = {...defaultHappyTime(), ...settings, skillIds: [...settings.skillIds], excludedDates: [...settings.excludedDates]}
+  initialHappyTime = JSON.stringify(happyTime.value)
+  happyTimeSkills.value = []
+  loadingHappyTimeSkills.value = true
+  storeHappyTimeSkills(row.id).then(res => {
+    if (row.id === updateId.value) happyTimeSkills.value = res?.data || []
+  }).finally(() => {
+    if (row.id === updateId.value) loadingHappyTimeSkills.value = false
+  })
+}
 const DEFAULT_PREFERRED_BROADCAST_MODE = 'ALL_CHANGES'
 const preferredBroadcastModes = [DEFAULT_PREFERRED_BROADCAST_MODE, 'NEW_ONLY']
 const upsertPreferredBroadcastMode = ref(DEFAULT_PREFERRED_BROADCAST_MODE)
@@ -948,6 +991,9 @@ function upsertData() {
         breakMinutes: Number(upsertRestBreak.value) || 0,
         toleranceMinutes: Number(upsertRestTolerance.value) || 0,
       },
+      ...(JSON.stringify(happyTime.value) !== initialHappyTime && {
+        happyTime: {...happyTime.value, excludedDates: happyTime.value.excludedDates || []},
+      }),
       preferredBroadcastMode: upsertPreferredBroadcastMode.value,
       // 整块提交；后端不传才是「不改」，空串=清空回落默认
       autoAssign: {

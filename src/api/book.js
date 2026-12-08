@@ -37,10 +37,14 @@ export function bookUpdate(id, body) {
     })
 }
 
-export function bookDelete(id) {
+export function bookCancelQuote(id, reason) {
+    return serviceShiro({url: '/book/cancel-quote/' + encodeURIComponent(id), method: 'get', params: {reason}})
+}
+
+export function bookDelete(id, reason, expectedRefund) {
     return serviceShiro({
         url: `/book/delete/${id}`,
-        method: 'delete',
+        method: 'delete', params: {reason, expectedRefund},
     })
 }
 

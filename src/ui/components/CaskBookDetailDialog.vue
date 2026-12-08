@@ -62,6 +62,18 @@
               {{ book.amount != null ? book.amount : $t('book_booking.amount_unconfigured') }}
             </div>
 
+            <template v-if="book.paymentStatus">
+              <h6>{{ $t('cancelReason.payment') }}</h6>
+              <div>${{ Number(book.prepaidAmount).toFixed(2) }} · {{ $t('cancelReason.' + book.paymentStatus) }}
+                <div v-if="book.refundAmount != null">{{ $t('cancelReason.breakdown', {
+                  refund: Number(book.refundAmount).toFixed(2), fee: (book.prepaidAmount - book.refundAmount).toFixed(2)
+                }) }}</div>
+              </div>
+            </template>
+            <template v-if="book.cancelType">
+              <h6>{{ $t('cancelReason.reason') }}</h6>
+              <div>{{ $t('cancelReason.' + book.cancelType) }} · {{ book.cancelTime }}</div>
+            </template>
             <h6 style="white-space: nowrap;">{{ $t('book_booking.detail.specialRemark') }}&nbsp;:</h6>
             <div>{{ specialRemarksDisplay || '-' }}</div>
 

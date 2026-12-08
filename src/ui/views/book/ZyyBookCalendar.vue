@@ -403,10 +403,7 @@
     />
 
     <!-- 取消预约确认（复用预约列表的取消文案与逻辑） -->
-    <cask-dialog-judgment v-model="showCancel"
-                          :callback-method="isTrue => { showCancel = false; if (isTrue) cancelData() }"
-                          :dialog-judgment-data="{ title: $t('book_booking.dialog.delete.title'), content: $t('book_booking.dialog.delete.content', { name: cancelBook ? cancelBook.name : '' }), falseLabel: $t('book_booking.dialog.common.cancel'), trueLabel: $t('book_booking.dialog.common.confirm') }"
-    />
+    <booking-cancel-dialog v-model="showCancel" :booking="cancelBook" @cancelled="onCancelled"/>
 
     <!-- 悬浮完整预览：teleport 到 body，不受日历容器裁剪，可完整显示（含边缘卡片）。
          预览块本身可交互：mouseleave 收回、pointerdown 进入拖拽/点击流程、可点击「自动分配」 -->
@@ -503,12 +500,12 @@ import {
   bookBlockList,
   bookCalendar,
   bookCheckin,
-  bookDelete,
   bookDetail,
   bookPreCheck,
   bookReassign,
   bookUncheckin
 } from "@/api/book.js";
+import BookingCancelDialog from "@/ui/components/BookingCancelDialog.vue";
 import CaskDialogJudgment from "@/ui/components/CaskDialogJudgment.vue";
 import {mCalendarColor} from "@/api/myu.js";
 import {staffListSimple} from "@/api/staff.js";
@@ -1705,17 +1702,9 @@ function openCancel(booking) {
   showCancel.value = true
 }
 
-function cancelData() {
-  if (!cancelBook.value) {
-    return
-  }
-  bookDelete(cancelBook.value.id).then(res => {
-    if (!res || !res.data) {
-      return
-    }
-    notifyTopPositive(t('notify.cancel_success'))
-    reloadWithAutoBlockFollowUp()
-  })
+function onCancelled() {
+  notifyTopPositive(t('notify.cancel_success'))
+  reloadWithAutoBlockFollowUp()
 }
 
 // 前台签到/取消签到（仅展示标记，不联动其他逻辑）；成功后先本地翻转保证悬浮卡即时反馈，再刷新

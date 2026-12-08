@@ -16,6 +16,10 @@ export function storeDetail(id) {
     })
 }
 
+export function storeHappyTimeSkills(id) {
+    return serviceShiro({url: '/store/' + encodeURIComponent(id) + '/happy-time/skills', method: 'get'})
+}
+
 export function storeCreate(body) {
     return serviceShiro({
         url: `/store/create`,
