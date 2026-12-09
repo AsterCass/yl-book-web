@@ -1,21 +1,29 @@
 <template>
-  <q-dialog :model-value="modelValue" :persistent="busy" @update:model-value="$emit('update:modelValue', $event)">
-    <q-card style="width: 420px; max-width: 95vw">
-      <q-card-section>
-        <div class="text-h6">{{ $t('cancelReason.title') }}</div>
-        <div>{{ booking?.name }} · {{ booking?.bookTimeStr || booking?.bookingTime }}</div>
-      </q-card-section>
-      <q-card-section v-if="!preview">
-        <q-option-group v-model="reason" :options="options" :disable="busy"/>
-      </q-card-section>
-      <q-card-section v-else>
-        <strong>{{ $t('cancelReason.' + reason) }}</strong>
-        <p>{{ $t('cancelReason.refund', {paid: money(preview.paid), refund: money(preview.refund), fee: money(preview.retained)}) }}</p>
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat :disable="busy" :label="$t('book_booking.dialog.common.cancel')" @click="$emit('update:modelValue', false)"/>
-        <q-btn color="primary" :loading="busy" :disable="!reason" :label="$t('book_booking.dialog.common.confirm')" @click="confirm"/>
-      </q-card-actions>
+  <q-dialog :model-value="modelValue" :persistent="busy" transition-show="fade" transition-hide="fade"
+            @update:model-value="$emit('update:modelValue', $event)">
+    <q-card class="component-cask-dialog-judgement-std cancel-card">
+      <h5 class="cancel-heading">{{ $t('cancelReason.title') }}</h5>
+      <q-separator class="component-separator-base" inset spaced="1rem"/>
+
+      <div class="q-mx-md">
+        <div class="q-mb-md">{{ [booking?.name, booking?.bookTimeStr || booking?.bookingTime].filter(Boolean).join(' · ') }}</div>
+        <q-option-group v-if="!preview" v-model="reason" :options="options" :disable="busy" color="grey-10" size="37px"
+                        :aria-label="$t('cancelReason.reason')"/>
+        <template v-else>
+          <div class="q-mb-sm">{{ $t('cancelReason.' + reason) }}</div>
+          <dl class="refund-amounts">
+            <dt>{{ $t('cancelReason.payment') }}</dt><dd>${{ money(preview.paid) }}</dd>
+            <dt>{{ $t('cancelReason.retained') }}</dt><dd>${{ money(preview.retained) }}</dd>
+            <dt>{{ $t('cancelReason.refundAmount') }}</dt><dd><strong>${{ money(preview.refund) }}</strong></dd>
+          </dl>
+        </template>
+        <div class="row justify-center q-gutter-md q-mt-lg q-mb-md">
+          <q-btn no-caps unelevated class="shadow-1 component-outline-btn-grow" :disable="busy"
+                 :label="$t('book_booking.dialog.common.cancel')" @click="$emit('update:modelValue', false)"/>
+          <q-btn no-caps unelevated class="shadow-1 component-full-btn-grow" :loading="busy" :disable="busy || !reason"
+                 :label="preview ? $t('cancelReason.confirmRefund') : $t('book_booking.dialog.common.confirm')" @click="confirm"/>
+        </div>
+      </div>
     </q-card>
   </q-dialog>
 </template>
@@ -54,3 +62,27 @@ async function confirm() {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.cancel-card {
+  width: 28rem;
+}
+
+.cancel-heading {
+  margin-left: .5rem !important;
+  font-weight: 600 !important;
+}
+
+.refund-amounts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .5rem 1rem;
+  align-items: baseline;
+}
+
+.refund-amounts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+</style>

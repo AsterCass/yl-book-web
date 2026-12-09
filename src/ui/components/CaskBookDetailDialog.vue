@@ -63,16 +63,20 @@
             </div>
 
             <template v-if="book.paymentStatus">
-              <h6>{{ $t('cancelReason.payment') }}</h6>
-              <div>${{ Number(book.prepaidAmount).toFixed(2) }} · {{ $t('cancelReason.' + book.paymentStatus) }}
-                <div v-if="book.refundAmount != null">{{ $t('cancelReason.breakdown', {
+              <h6 class="text-no-wrap self-start">{{ $t('cancelReason.payment') }}&nbsp;:</h6>
+              <div>
+                <div>${{ Number(book.prepaidAmount).toFixed(2) }} · {{ $t('cancelReason.' + book.paymentStatus) }}</div>
+                <div v-if="book.refundAmount != null" class="detail-secondary">{{ $t('cancelReason.breakdown', {
                   refund: Number(book.refundAmount).toFixed(2), fee: (book.prepaidAmount - book.refundAmount).toFixed(2)
                 }) }}</div>
               </div>
             </template>
             <template v-if="book.cancelType">
-              <h6>{{ $t('cancelReason.reason') }}</h6>
-              <div>{{ $t('cancelReason.' + book.cancelType) }} · {{ book.cancelTime }}</div>
+              <h6 class="text-no-wrap self-start">{{ $t('cancelReason.reason') }}&nbsp;:</h6>
+              <div>
+                <div>{{ $t('cancelReason.' + book.cancelType) }}</div>
+                <div v-if="book.cancelTime" class="detail-secondary">{{ book.cancelTime }}</div>
+              </div>
             </template>
             <h6 style="white-space: nowrap;">{{ $t('book_booking.detail.specialRemark') }}&nbsp;:</h6>
             <div>{{ specialRemarksDisplay || '-' }}</div>
@@ -299,6 +303,11 @@ function staffNameOf(staffId) {
 </script>
 
 <style scoped lang="scss">
+.detail-secondary {
+  margin-top: .2rem;
+  font-size: .85rem;
+  opacity: .7;
+}
 
 // 历史预约行：边框卡片，与雇员编辑卡片里的屏蔽时段列表同款
 .book-history-item {

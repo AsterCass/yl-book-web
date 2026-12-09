@@ -466,28 +466,47 @@
             </div>
           </div>
 
-          <h6 class="q-ml-sm">Happy Time</h6>
-          <div class="column q-gutter-sm">
-            <q-toggle v-model="happyTime.enabled" :label="$t('user_store.happy_time.enabled')"/>
-            <q-input v-model="happyTime.maxPercentOff" type="number" step="any" suffix="%" outlined dense
-                     :label="$t('user_store.happy_time.discount')"/>
-            <q-input v-model.number="happyTime.capacityPercent" type="number" min="1" max="100" step="1"
-                     suffix="%" outlined dense :label="$t('user_store.happy_time.capacity')"/>
-            <q-select v-model="happyTime.skillIds" multiple use-chips emit-value map-options outlined dense
-                      :options="happyTimeSkills" option-value="id" option-label="name" :loading="loadingHappyTimeSkills"
-                      :label="$t('user_store.happy_time.services')"/>
-            <q-input v-model="happyTime.noShowCutoff" outlined dense type="time"
-                     :label="$t('user_store.happy_time.no_show_cutoff')"/>
-            <q-input :model-value="(happyTime.excludedDates || []).join(', ')" outlined dense readonly
-                     :label="$t('user_store.happy_time.excluded')">
+          <h6 class="offer-field-label">Happy Time&nbsp;:</h6>
+          <div>
+            <q-checkbox v-model="happyTime.enabled" class="q-ma-none" color="grey-10" size="37px"
+                        :label="$t('user_store.happy_time.enabled')"/>
+          </div>
+
+          <template v-if="happyTime.enabled">
+            <h6 class="offer-field-label"><label for="happy-max">{{ $t('user_store.happy_time.discount') }}&nbsp;:</label></h6>
+            <div class="row items-center q-gutter-x-sm">
+              <q-input for="happy-max" v-model="happyTime.maxPercentOff" type="number" step="any"
+                       class="component-outline-input-std" outlined dense/>
+              <span class="offer-unit">%</span>
+            </div>
+            <h6 class="offer-field-label"><label for="happy-capacity">{{ $t('user_store.happy_time.capacity') }}&nbsp;:</label></h6>
+            <div class="row items-center q-gutter-x-sm">
+              <q-input for="happy-capacity" v-model.number="happyTime.capacityPercent" type="number" min="1" max="100" step="1"
+                       class="component-outline-input-std" outlined dense/>
+              <span class="offer-unit">%</span>
+            </div>
+            <h6 class="offer-field-label"><label for="happy-services">{{ $t('user_store.happy_time.services') }}&nbsp;:</label></h6>
+            <q-select for="happy-services" v-model="happyTime.skillIds" multiple use-chips emit-value map-options outlined dense
+                      class="component-outline-input-grow offer-services" dropdown-icon="fa-solid fa-caret-down"
+                      popup-content-class="component-extra-card-std-limit" menu-anchor="bottom start" :menu-offset="[0, 5]"
+                      :options="happyTimeSkills" option-value="id" option-label="name" :loading="loadingHappyTimeSkills"/>
+            <h6 class="offer-field-label"><label for="happy-dates">{{ $t('user_store.happy_time.excluded') }}&nbsp;:</label></h6>
+            <q-input for="happy-dates" :model-value="(happyTime.excludedDates || []).join(', ')" outlined dense readonly
+                     class="component-outline-input-grow">
               <template #append>
-                <q-btn flat round dense icon="event" :aria-label="$t('user_store.happy_time.excluded')">
-                  <q-popup-proxy>
+                <q-btn flat round dense class="component-none-btn-mini" icon="fa-regular fa-calendar"
+                       :aria-label="$t('user_store.happy_time.excluded')">
+                  <q-popup-proxy cover transition-show="scale" transition-hide="scale">
                     <q-date v-model="happyTime.excludedDates" multiple mask="YYYY-MM-DD"/>
                   </q-popup-proxy>
                 </q-btn>
               </template>
             </q-input>
+          </template>
+          <h6 class="offer-field-label">{{ $t('user_store.happy_time.no_show_cutoff') }}&nbsp;:</h6>
+          <div>
+            <cask-time-picker v-model="happyTime.noShowCutoff"/>
+            <div class="offer-field-hint q-mt-xs">{{ $t('user_store.happy_time.no_show_cutoff_hint') }}</div>
           </div>
 
           <!-- ClassPass 直连：配了账号密码 + venue，该店的 block 就不再经谷歌日历，
@@ -648,6 +667,7 @@ import {nextTick, onMounted, ref, watch} from "vue";
 import {notifyTopPositive, notifyTopWarning} from "@/utils/notification-tools.js";
 import {useI18n} from 'vue-i18n'
 import CaskComplexTable from "@/ui/components/CaskComplexTable.vue";
+import CaskTimePicker from "@/ui/components/CaskTimePicker.vue";
 import CaskDialogJudgment from "@/ui/components/CaskDialogJudgment.vue";
 import {tableStore, tableStoreOperation} from "@/tables/store.js";
 import {classPassTestLogin, storeCreate, storeHappyTimeSkills, storeList, storeUpdate} from "@/api/store.js";
@@ -757,7 +777,7 @@ function openHappyTime(row) {
   happyTimeSkills.value = []
   loadingHappyTimeSkills.value = true
   storeHappyTimeSkills(row.id).then(res => {
-    if (row.id === updateId.value) happyTimeSkills.value = res?.data || []
+    if (row.id === updateId.value) happyTimeSkills.value = res?.data?.data || []
   }).finally(() => {
     if (row.id === updateId.value) loadingHappyTimeSkills.value = false
   })
@@ -1137,6 +1157,30 @@ watch(locale, () => {
 </script>
 
 <style scoped lang="scss">
+.offer-field-label {
+  margin-left: 12px !important;
+  align-self: center;
+  max-width: 12rem;
+}
+
+.offer-unit {
+  font-size: .85rem;
+  opacity: .6;
+}
+
+.offer-field-hint {
+  max-width: 24rem;
+  font-size: .85rem;
+  opacity: .5;
+}
+
+.offer-services {
+  :deep(.q-field__control), :deep(.q-field__native) {
+    height: auto !important;
+    min-height: 2.4rem;
+  }
+}
+
 // 到店路线：两三句话的长度，用不着通用长文本框的 16rem
 :deep(.directions-textarea textarea) {
   height: 6rem;
