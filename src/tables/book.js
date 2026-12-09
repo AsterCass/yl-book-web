@@ -536,6 +536,13 @@ export const tablePhoneRequestOperation = [
 // AI 通话复盘（每通真实来电的档案 + 裁判评判，每通归属线路绑定的门店）
 const tableAiCallReviewCol = [
     {
+        name: 'id',
+        field: 'id',
+        label: 'ID',
+        align: 'center',
+        defaultVisible: false,
+    },
+    {
         name: 'startedAt',
         field: 'startedAt',
         label: '通话时间',
