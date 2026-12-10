@@ -7,8 +7,14 @@
 
       <div class="q-mx-md">
         <div class="q-mb-md">{{ [booking?.name, booking?.bookTimeStr || booking?.bookingTime].filter(Boolean).join(' · ') }}</div>
-        <q-option-group v-if="!preview" v-model="reason" :options="options" :disable="busy" color="grey-10" size="37px"
-                        :aria-label="$t('cancelReason.reason')"/>
+        <q-option-group v-if="!preview" v-model="reason" :options="options" :disable="busy" color="grey-10"
+                        class="cancel-options" :size="reasonControlSize" :style="{ '--cancel-radio-size': reasonControlSize }"
+                        :aria-label="$t('cancelReason.reason')">
+          <template #label="{ value, label }">
+            <div class="cancel-option-title">{{ label }}</div>
+            <div class="cancel-option-hint">{{ $t('cancelReason.hints.' + value) }}</div>
+          </template>
+        </q-option-group>
         <template v-else>
           <div class="q-mb-sm">{{ $t('cancelReason.' + reason) }}</div>
           <dl class="refund-amounts">
@@ -37,6 +43,7 @@ const emit = defineEmits(['update:modelValue', 'cancelled'])
 const reason = ref('')
 const preview = ref(null)
 const busy = ref(false)
+const reasonControlSize = '37px'
 const money = value => Number(value).toFixed(2)
 const options = computed(() => ['STORE','CUSTOMER_EARLY','CUSTOMER_LATE'].map(value =>
     ({value, label: i18n.global.t('cancelReason.' + value)})))
@@ -71,6 +78,22 @@ async function confirm() {
 .cancel-heading {
   margin-left: .5rem !important;
   font-weight: 600 !important;
+}
+
+.cancel-options :deep(.q-radio) {
+  align-items: flex-start;
+}
+
+.cancel-option-title {
+  display: flex;
+  align-items: center;
+  min-height: var(--cancel-radio-size);
+}
+
+.cancel-option-hint {
+  margin-bottom: .5rem;
+  font-size: .85rem;
+  opacity: .7;
 }
 
 .refund-amounts {

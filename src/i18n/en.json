@@ -15,6 +15,14 @@
     "CUSTOMER_ONLINE": "Cancelled by customer online",
     "CHECKOUT_EXPIRED": "Payment hold released",
     "title": "Cancel appointment",
+    "freeCancellationAvailable": "This appointment is still in the free cancellation period. If the customer asked to cancel, choose “Customer requested free cancellation”. If the store is cancelling, choose “Cancelled by store”.",
+    "freeCancellationEnded": "The free cancellation period has ended. For a late customer cancellation or no-show, choose “Late customer cancellation / no-show”. If the store is cancelling, choose “Cancelled by store”.",
+    "arrivalGracePeriod": "Please wait until the arrival grace period ends before recording a no-show.",
+    "hints": {
+      "STORE": "Any amount paid will be refunded in full to the original payment method.",
+      "CUSTOMER_EARLY": "Available during the free cancellation period. Any amount paid will be refunded in full to the original payment method.",
+      "CUSTOMER_LATE": "If the customer has paid, part of the payment will be refunded to the original payment method."
+    },
     "STORE": "Cancelled by store",
     "CUSTOMER_EARLY": "Customer requested free cancellation",
     "CUSTOMER_LATE": "Late customer cancellation / no-show",

@@ -10,6 +10,14 @@ const BASE_ADD = import.meta.env.VITE_APP_BASE_ADD
 
 // 登录态相关接口不携带租户/门店信息
 const TENANT_FREE_URLS = ['/user/login', '/user/logout', '/user/isLogin', "/user/m"]
+const CANCELLATION_ERRORS = {
+    'cancelReason.freeCancellationAvailable': [
+        'Free cancellation is still available',
+        'The appointment is at least 24 hours away. If the customer asked to cancel, choose “Customer requested free cancellation”. If the store is cancelling, choose “Cancelled by store”.'
+    ],
+    'cancelReason.freeCancellationEnded': ['The free cancellation period has ended'],
+    'cancelReason.arrivalGracePeriod': ['Please allow the 15-minute arrival grace period']
+}
 
 const requestConfig = config => {
     const globalState = useGlobalStateStore()
@@ -49,7 +57,12 @@ const responseConfig = response => {
                 return null
             }
             if (bizStatus >= 500) {
-                notifyTopWarning(serverData.message)
+                const message = serverData.message
+                const url = response.config.url || ''
+                const cancellationRequest = url.startsWith('/book/cancel-quote/') || url.startsWith('/book/delete/')
+                const translatedError = cancellationRequest && Object.entries(CANCELLATION_ERRORS).find(([key, legacyMessages]) =>
+                    legacyMessages.includes(message) || message === t(key, {}, {locale: 'en'}))
+                notifyTopWarning(translatedError ? t(translatedError[0]) : message)
                 return null
             }
         }

@@ -15,6 +15,14 @@
     "CUSTOMER_ONLINE": "顾客网上取消",
     "CHECKOUT_EXPIRED": "未付款释放名额",
     "title": "取消预约",
+    "freeCancellationAvailable": "这笔预约仍在免费取消期。顾客要求取消时，请选「代顾客提前取消」；门店主动取消时，请选「店员主动取消」。",
+    "freeCancellationEnded": "这笔预约已过免费取消期。顾客临时取消或爽约时，请选「顾客临时取消 / 爽约」；门店主动取消时，请选「店员主动取消」。",
+    "arrivalGracePeriod": "顾客仍在到店宽限期内，请等宽限期结束后再登记爽约。",
+    "hints": {
+      "STORE": "如果顾客已付款，将原路全额退款。",
+      "CUSTOMER_EARLY": "仅在免费取消期内可选。若已付款，将原路全额退款。",
+      "CUSTOMER_LATE": "如果顾客已付款，将原路退还部分费用。"
+    },
     "STORE": "店员主动取消",
     "CUSTOMER_EARLY": "代顾客提前取消",
     "CUSTOMER_LATE": "顾客临时取消 / 爽约",
