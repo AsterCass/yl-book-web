@@ -62,7 +62,7 @@ const responseConfig = response => {
                 const cancellationRequest = url.startsWith('/book/cancel-quote/') || url.startsWith('/book/delete/')
                 const translatedError = cancellationRequest && Object.entries(CANCELLATION_ERRORS).find(([key, legacyMessages]) =>
                     legacyMessages.includes(message) || message === t(key, {}, {locale: 'en'}))
-                notifyTopWarning(translatedError ? t(translatedError[0]) : message)
+                notifyTopWarning(translatedError ? t(translatedError[0]) : message, cancellationRequest ? 10000 : undefined)
                 return null
             }
         }
