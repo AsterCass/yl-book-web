@@ -13,14 +13,13 @@
                         menu-anchor="bottom start" :menu-offset="[0, 5]" popup-content-class="component-extra-card-std-limit"/>
             </div>
             <div class="media-field">
-              <h6><label for="review-media-time">{{ t('reception_review.media.local_time') }}</label></h6>
-              <q-input for="review-media-time" v-model="localTime" type="datetime-local" step="1"
-                       dense outlined class="component-outline-input-grow" :aria-describedby="zone ? 'review-media-zone' : undefined"/>
+              <h6>{{ t('reception_review.media.local_time') }}</h6>
+              <cask-date-time-picker v-model="localTime" input-class="component-outline-input-grow"/>
               <small v-if="zone" id="review-media-zone" class="media-hint">{{ zone }}</small>
             </div>
           </div>
           <q-btn type="submit" class="shadow-1 component-full-btn-grow q-mt-md" no-caps unelevated :loading="loading"
-                 :disable="!device || !localTime" :label="t('reception_review.media.find')"/>
+                 :disable="!device || localTime.length !== 16" :label="t('reception_review.media.find')"/>
         </q-form>
         <template v-if="result">
           <q-separator class="component-separator-base" spaced="1rem"/>
@@ -50,6 +49,7 @@
 <script setup>
 import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import CaskDateTimePicker from '@/ui/components/CaskDateTimePicker.vue'
 import {mediaDevices, mediaLookup} from '@/api/receptionReview.js'
 
 const {t} = useI18n()
@@ -77,9 +77,9 @@ function reset() {
 }
 function storeTime(at, timezone) {
   const parts = new Intl.DateTimeFormat('en-US', {timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit',
-    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'}).formatToParts(at)
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(at)
   const p = Object.fromEntries(parts.map(x => [x.type,x.value]))
-  return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second
+  return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute
 }
 async function open(id, at) {
   reset()
@@ -102,7 +102,7 @@ async function lookup(at) {
   const current = sequence
   loading.value = true
   try {
-    const params = at != null ? {at} : {localTime:localTime.value}
+    const params = at != null ? {at} : {localTime:localTime.value.replace(' ', 'T') + ':00'}
     const res = await mediaLookup({deviceId:device.value, ...params})
     if (sequence === current) result.value = res?.data?.data || {state:'unavailable'}
   } catch {
@@ -118,7 +118,7 @@ defineExpose({open})
 .media-card { width: 46rem; max-width: 95vw !important; overflow-wrap: anywhere; }
 .media-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
 .media-field { display: grid; gap: .35rem; min-width: 0; }
-.media-field .q-field { min-width: 0 !important; }
+.media-field :deep(.q-field) { min-width: 0 !important; }
 .media-hint { font-size: .85rem; opacity: .65; }
 .player { display: block; width: 100%; max-height: 48vh; }
 .log-link { display: block; width: fit-content; max-width: 100%; color: rgb(var(--pointer)); }

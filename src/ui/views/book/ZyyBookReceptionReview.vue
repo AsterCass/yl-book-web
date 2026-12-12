@@ -9,8 +9,8 @@
     </div>
     <div class="row items-center">
       <q-btn class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
-             :label="t('reception_review.refresh')" @click="search"/>
-      <q-btn v-if="canMedia" class="q-ma-md shadow-1 component-outline-btn-grow" no-caps unelevated
+             :label="t('book_ai_call_review.button.query')" @click="search"/>
+      <q-btn v-if="canMedia" class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
              :label="t('reception_review.media.title')" @click="media.open()"/>
     </div>
     <cask-complex-table class="full-width review-table" :table-base-info="tableReceptionReview" :table-data="displayRows"
@@ -26,16 +26,28 @@
             <h6>{{ t('reception_review.timeline') }}</h6>
             <div v-if="dossier.incomplete" class="q-mt-sm muted">{{ t('reception_review.incomplete') }}</div>
             <div v-if="!events.length" class="q-mt-sm muted">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
-            <div v-for="(event, i) in events" :key="i" class="event">
-              <button v-if="canMedia" class="text-action event-time" type="button"
-                      :aria-label="t('reception_review.media.replay') + ' ' + offset(event.at)"
-                      @click="media.open(detail.deviceId, event.at)">{{ offset(event.at) }}</button>
-              <span v-else class="event-time muted">{{ offset(event.at) }}</span>
-              <div>
-                <span v-if="event.turn" class="muted q-mr-xs">[{{ event.turn }}]</span>
-                <strong :class="'role-' + event.kind">{{ t('reception_review.events.' + event.kind) }}</strong>
-                <span class="q-ml-xs review-text">{{ event.text }}</span>
+            <div v-for="(group, i) in timeline" :key="i" class="q-mt-sm">
+              <div v-for="(event, j) in group.lines" :key="j" class="event">
+                <button v-if="canMedia" class="text-action event-time" type="button"
+                        :aria-label="t('reception_review.media.replay') + ' ' + offset(event.at)"
+                        @click="media.open(detail.deviceId, event.at)">{{ offset(event.at) }}</button>
+                <span v-else class="event-time muted">{{ offset(event.at) }}</span>
+                <div>
+                  <span v-if="event.turn" class="muted q-mr-xs">[{{ event.turn }}]</span>
+                  <strong :class="'role-' + event.kind">{{ event.kind === 'playback'
+                    ? t('book_ai_call_review.detail.ai') : t('reception_review.events.' + event.kind) }}</strong>
+                  <span class="q-ml-xs review-text">{{ event.text }}</span>
+                </div>
               </div>
+              <q-expansion-item v-if="group.facts.length" dense dense-toggle class="q-ml-md"
+                                header-class="facts-header" :label="t('book_ai_call_review.detail.facts_label')">
+                <div v-for="(fact, j) in group.facts" :key="j" class="issue muted">
+                  <span class="event-time q-mr-sm">{{ offset(fact.at) }}</span>
+                  <span v-if="fact.kind !== 'system'" class="q-mr-xs">{{ t('reception_review.events.' + fact.kind) }}</span>
+                  <span v-else-if="fact.text === 'playback-interrupted'">{{ t('book_ai_call_review.detail.cut_tag') }}</span>
+                  <span v-if="fact.text !== 'playback-interrupted'" class="review-text">{{ fact.text }}</span>
+                </div>
+              </q-expansion-item>
             </div>
           </section>
           <section>
@@ -130,6 +142,32 @@ function passColor(pass) {
 }
 const dossier = computed(() => JSON.parse(detail.value?.dossier || '{}'))
 const events = computed(() => dossier.value.events || [])
+const timeline = computed(() => {
+  const groups = new Map()
+  for (const event of events.value) {
+    const key = event.turn ?? Symbol()
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(event)
+  }
+  return Array.from(groups.values(), turn => {
+    const played = new Map()
+    for (const event of turn) {
+      if (event.kind === 'playback') played.set(event.text, (played.get(event.text) ?? 0) + 1)
+    }
+    const lines = [], facts = []
+    for (const event of turn) {
+      if (event.kind === 'sentence' && played.get(event.text) > 0) {
+        played.set(event.text, played.get(event.text) - 1)
+      } else if (event.kind === 'system' || event.kind === 'sentence' && !dossier.value.incomplete) {
+        facts.push(event)
+      } else {
+        lines.push(event)
+      }
+    }
+    return {lines, facts}
+  })
+})
+
 function issueTime(problem) {
   if (problem.turn == null) return null
   return events.value.find(event => event.turn === 't' + problem.turn || String(event.turn) === String(problem.turn))?.at
@@ -187,6 +225,7 @@ onMounted(search)
 .muted { opacity: .65; }
 .role-customer { color: rgb(74, 124, 168); }
 .role-playback, .role-sentence { color: rgb(68, 117, 80); }
+:deep(.facts-header) { opacity: .7; font-size: .85rem; padding-left: 0; }
 .issue { margin-top: .4rem; padding-left: .65rem; border-left: 2px solid rgba(var(--text-color), .25); }
 @media (max-width: 800px) {
   .review-table { padding: 1rem .5rem 0; }
