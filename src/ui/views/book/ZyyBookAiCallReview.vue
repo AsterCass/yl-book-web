@@ -126,17 +126,17 @@
          右 = 通话信息 + 裁判评判 + 运营标记；内容超过视口高度时整个弹窗卡片滚动，底部只有一个关闭按钮 -->
     <q-dialog :model-value="showDetail" @hide="showDetail = false"
               transition-show="fade" transition-hide="fade">
-      <q-card class="component-cask-dialog-judgement-std" style="max-width: 2000px !important">
-        <h5 style="font-weight: 600!important; margin-left: .5rem !important;">
+      <q-card class="component-cask-dialog-judgement-std review-dialog">
+        <h5 class="review-dialog-title">
           {{ $t('book_ai_call_review.detail.title') }}
         </h5>
 
         <q-separator class="component-separator-base" inset spaced="1rem"/>
 
-        <div v-if="detail" class="q-ma-md row no-wrap items-start" style="gap: 2rem;">
+        <div v-if="detail" class="q-ma-md review-body">
 
           <!-- 左列：对话记录 -->
-          <div style="flex: 1 1 44rem; min-width: 36rem; max-width: 54rem;">
+          <div class="review-transcript">
             <h6 style="white-space: nowrap;">{{ $t('book_ai_call_review.detail.transcript') }}&nbsp;:</h6>
 
             <div v-if="transcriptGroups.length === 0" class="q-mt-sm" style="opacity: .5; font-size: .85rem;">
@@ -217,8 +217,8 @@
           </div>
 
           <!-- 右列：通话信息 + 裁判评判 + 运营标记 -->
-          <div style="flex: 0 0 auto; min-width: 26rem; max-width: 32rem;">
-            <div style="display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem; align-items: center;">
+          <div class="review-aside">
+            <div class="review-fields">
 
               <h6 style="white-space: nowrap;">{{ $t('book_ai_call_review.detail.store') }}&nbsp;:</h6>
               <div>{{ detail.storeName || '-' }}</div>
@@ -905,98 +905,5 @@ watch(locale, () => {
 </script>
 
 <style scoped lang="scss">
-// 对话里的一句：轮次 + 角色 + 正文；代码念的固定句淡显
-.review-line {
-  margin-top: .25rem;
-  font-size: .9rem;
-  line-height: 1.5;
-}
-
-.review-line-code {
-  opacity: .55;
-  font-style: italic;
-}
-
-.review-turn {
-  opacity: .5;
-  font-size: .8rem;
-}
-
-// 每句开始说的时刻
-.review-time {
-  opacity: .5;
-  font-size: .8rem;
-  font-variant-numeric: tabular-nums;
-  margin-right: .35rem;
-}
-
-.review-role {
-  font-weight: 600;
-  margin-left: .3rem;
-}
-
-.review-role-customer {
-  color: rgb(74, 124, 168);
-}
-
-.review-role-ai {
-  color: rgb(68, 117, 80);
-}
-
-.review-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.review-tag {
-  opacity: .55;
-  font-size: .8rem;
-}
-
-.review-stt {
-  font-size: .8rem;
-  cursor: default;
-}
-
-.review-label {
-  opacity: .55;
-  font-size: .8rem;
-}
-
-// 每轮下折叠的工具调用：左侧细线分组（同预约详情里历史预约的边框卡片风格）
-.review-tool {
-  padding: .4rem .6rem;
-  margin: .3rem 0 .3rem .5rem;
-  border-left: 2px solid rgba(var(--text-color), .25);
-}
-
-.review-facts {
-  font-size: .8rem;
-  opacity: .75;
-  word-break: break-all;
-}
-
-:deep(.review-expansion-header) {
-  opacity: .7;
-  font-size: .85rem;
-  padding-left: 0;
-}
-
-// 工具参数 / 返回、知识正文：等宽块，超长内部滚动（同预约详情里历史列表的内部滚动）
-.review-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: .8rem;
-  margin: .2rem 0 .4rem 0;
-  max-height: 14rem;
-  overflow: auto;
-  padding: .3rem .5rem;
-  border-radius: 4px;
-  background: rgba(var(--text-color), .06);
-}
-
-.review-pre-tall {
-  max-height: 24rem;
-}
-
+@use "@/styles/review-detail";
 </style>

@@ -1,0 +1,140 @@
+.review-dialog {
+  width: 88rem;
+  max-width: calc(100vw - 48px) !important;
+}
+
+.review-dialog-title {
+  font-weight: 600 !important;
+  margin-left: .5rem !important;
+}
+
+.review-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+.review-transcript {
+  flex: 1 1 44rem;
+  min-width: 36rem;
+  max-width: 54rem;
+}
+
+.review-aside {
+  flex: 0 0 32%;
+  min-width: 26rem;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+}
+
+.review-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .6rem;
+  align-items: center;
+}
+
+@media (max-width: 72rem) {
+  .review-transcript { min-width: 0; }
+  .review-aside { min-width: 18rem; max-width: 40%; }
+}
+
+@media (max-width: 48rem) {
+  .review-body { flex-direction: column; gap: 1.5rem; }
+  .review-transcript, .review-aside { flex: none; width: 100%; min-width: 0; max-width: none; }
+  .review-dialog { min-width: 0; }
+}
+
+// 对话里的一句：轮次 + 角色 + 正文；代码念的固定句淡显
+.review-line {
+  margin-top: .25rem;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.review-line-code {
+  opacity: .55;
+  font-style: italic;
+}
+
+.review-turn {
+  opacity: .5;
+  font-size: .8rem;
+}
+
+// 每句开始说的时刻
+.review-time {
+  opacity: .5;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+  margin-right: .35rem;
+}
+
+.review-role {
+  font-weight: 600;
+  margin-left: .3rem;
+}
+
+.review-role-customer {
+  color: rgb(74, 124, 168);
+}
+
+.review-role-ai {
+  color: rgb(68, 117, 80);
+}
+
+.review-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-tag {
+  opacity: .55;
+  font-size: .8rem;
+}
+
+.review-stt {
+  font-size: .8rem;
+  cursor: default;
+}
+
+.review-label {
+  opacity: .55;
+  font-size: .8rem;
+}
+
+// 每轮下折叠的工具调用：左侧细线分组（同预约详情里历史预约的边框卡片风格）
+.review-tool {
+  padding: .4rem .6rem;
+  margin: .3rem 0 .3rem .5rem;
+  border-left: 2px solid rgba(var(--text-color), .25);
+}
+
+.review-facts {
+  font-size: .8rem;
+  opacity: .75;
+  word-break: break-all;
+}
+
+:deep(.review-expansion-header) {
+  opacity: .7;
+  font-size: .85rem;
+  padding-left: 0;
+}
+
+// 工具参数 / 返回、知识正文：等宽块，超长内部滚动（同预约详情里历史列表的内部滚动）
+.review-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .8rem;
+  margin: .2rem 0 .4rem 0;
+  max-height: 14rem;
+  overflow: auto;
+  padding: .3rem .5rem;
+  border-radius: 4px;
+  background: rgba(var(--text-color), .06);
+}
+
+.review-pre-tall {
+  max-height: 24rem;
+}

@@ -18,68 +18,83 @@
                         @operationClick="onOperation" @enterSearch="search" @toNewPage="request"/>
 
     <q-dialog :model-value="!!detail" transition-show="fade" transition-hide="fade" @hide="detail = null">
-      <q-card v-if="detail" class="component-cask-dialog-judgement-std dossier">
-        <h5 class="q-ml-sm text-weight-bold">{{ t('reception_review.detail') }}</h5>
+      <q-card v-if="detail" class="component-cask-dialog-judgement-std review-dialog">
+        <h5 class="review-dialog-title">{{ t('reception_review.detail') }}</h5>
         <q-separator class="component-separator-base" inset spaced="1rem"/>
-        <div class="q-ma-md dossier-body">
-          <section>
-            <h6>{{ t('reception_review.timeline') }}</h6>
-            <div v-if="dossier.incomplete" class="q-mt-sm muted">{{ t('reception_review.incomplete') }}</div>
-            <div v-if="!events.length" class="q-mt-sm muted">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
+        <div class="q-ma-md review-body">
+          <section class="review-transcript">
+            <h6>{{ t('reception_review.timeline') }}&nbsp;:</h6>
+            <div v-if="dossier.incomplete" class="q-mt-sm review-label">{{ t('reception_review.incomplete') }}</div>
+            <div v-if="!events.length" class="q-mt-sm review-label">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
             <div v-for="(group, i) in timeline" :key="i" class="q-mt-sm">
-              <div v-for="(event, j) in group.lines" :key="j" class="event">
-                <button v-if="canMedia" class="text-action event-time" type="button"
-                        :aria-label="t('reception_review.media.replay') + ' ' + offset(event.at)"
-                        @click="media.open(detail.deviceId, event.at)">{{ offset(event.at) }}</button>
-                <span v-else class="event-time muted">{{ offset(event.at) }}</span>
-                <div>
-                  <span v-if="event.turn" class="muted q-mr-xs">[{{ event.turn }}]</span>
-                  <strong :class="'role-' + event.kind">{{ event.kind === 'playback'
-                    ? t('book_ai_call_review.detail.ai') : t('reception_review.events.' + event.kind) }}</strong>
-                  <span class="q-ml-xs review-text">{{ event.text }}</span>
-                </div>
+              <div v-for="(line, j) in group.lines" :key="j" class="review-line"
+                   :class="{'review-line-code': line.kind === 'sentence'}">
+                <button v-if="canMedia" class="review-time replay-time" type="button"
+                        :aria-label="t('reception_review.media.replay') + ' ' + eventTime(line.at)"
+                        @click="media.open(detail.deviceId, line.at)">{{ eventTime(line.at) }}</button>
+                <span v-else class="review-time">{{ eventTime(line.at) }}</span>
+                <span v-if="line.turn != null" class="review-turn">[{{ turnNumber(line.turn) }}]</span>
+                <span class="review-role" :class="{'review-role-customer': line.kind === 'customer', 'review-role-ai': line.kind === 'playback'}">
+                  {{ line.kind === 'playback' ? t('book_ai_call_review.detail.ai') : t('reception_review.events.' + line.kind) }}
+                </span>
+                <span>:&nbsp;</span>
+                <span class="review-text">{{ line.text }}</span>
+                <span v-if="line.cut" class="review-tag">〔{{ t('book_ai_call_review.detail.cut_tag') }}〕</span>
               </div>
               <q-expansion-item v-if="group.facts.length" dense dense-toggle class="q-ml-md"
-                                header-class="facts-header" :label="t('book_ai_call_review.detail.facts_label')">
-                <div v-for="(fact, j) in group.facts" :key="j" class="issue muted">
-                  <span class="event-time q-mr-sm">{{ offset(fact.at) }}</span>
+                                header-class="review-expansion-header" :label="group.toolCount
+                                  ? t('book_ai_call_review.detail.tools_label', {n: group.toolCount})
+                                  : t('book_ai_call_review.detail.facts_label')">
+                <div v-for="(fact, j) in group.facts" :key="j" class="review-facts q-ml-sm q-mt-xs">
+                  <span class="q-mr-sm">{{ eventTime(fact.at) }}</span>
                   <span v-if="fact.kind !== 'system'" class="q-mr-xs">{{ t('reception_review.events.' + fact.kind) }}</span>
-                  <span v-else-if="fact.text === 'playback-interrupted'">{{ t('book_ai_call_review.detail.cut_tag') }}</span>
-                  <span v-if="fact.text !== 'playback-interrupted'" class="review-text">{{ fact.text }}</span>
+                  <span class="review-text">{{ fact.text === 'playback-interrupted' ? t('book_ai_call_review.detail.cut_tag') : fact.text }}</span>
                 </div>
               </q-expansion-item>
             </div>
           </section>
-          <section>
-            <dl class="session-fields">
-              <dt>{{ t('book_ai_call_review.detail.store') }}</dt><dd>{{ detail.storeName }}</dd>
-              <dt>{{ t('reception_review.device') }}</dt><dd>{{ detail.deviceId }}</dd>
-              <dt>{{ t('book_ai_call_review.detail.started') }}</dt><dd>{{ detail.startedAt }}</dd>
-            </dl>
-            <q-btn v-if="canMedia" class="shadow-1 component-outline-btn-grow q-mt-md" no-caps unelevated
+          <section class="review-aside">
+            <div class="review-fields">
+              <h6>{{ t('book_ai_call_review.detail.store') }}&nbsp;:</h6><div>{{ detail.storeName || '-' }}</div>
+              <h6>{{ t('reception_review.device') }}&nbsp;:</h6><div>{{ detail.deviceId || '-' }}</div>
+              <h6>{{ t('book_ai_call_review.detail.started') }}&nbsp;:</h6><div>{{ detail.startedAt || '-' }}</div>
+              <h6>{{ t('book_ai_call_review.detail.ended') }}&nbsp;:</h6><div>{{ detail.endedAt || '-' }}</div>
+              <h6>{{ t('book_ai_call_review.detail.turns') }}&nbsp;:</h6><div>{{ detail.customerTurns ?? '-' }}</div>
+              <h6>{{ t('book_ai_call_review.detail.review_status') }}&nbsp;:</h6>
+              <div :style="{color: reviewStatus?.color}">{{ reviewStatus?.name || '-' }}</div>
+            </div>
+            <q-btn v-if="canMedia" class="shadow-2 component-full-btn-grow q-mt-md" no-caps push unelevated
                    :label="t('reception_review.media.title')" @click="media.open(detail.deviceId, dossier.startedAt)"/>
-            <q-separator class="component-separator-base" spaced="1rem"/>
-            <h6>{{ t('book_ai_call_review.detail.verdict') }}</h6>
-            <div v-if="detail.pass != null" class="row items-center q-gutter-sm q-mt-xs">
+            <h6 class="q-mt-lg">{{ t('book_ai_call_review.detail.verdict') }}&nbsp;:</h6>
+            <div v-if="detail.pass != null" class="q-mt-xs">
               <strong :style="{color: passColor(detail.pass)}">{{ verdict(detail.pass) }}</strong>
-              <span v-if="detail.severity" class="muted">{{ t('book_ai_call_review.detail.severity') }} · {{ AiCallReviewSeverityEnum.fromCode(detail.severity)?.name }}</span>
-              <q-chip v-for="tag in tags" :key="tag" dense outline>{{ tag }}</q-chip>
+              <span v-if="detail.severity" class="q-ml-md">{{ t('book_ai_call_review.detail.severity') }}: {{ AiCallReviewSeverityEnum.fromCode(detail.severity)?.name || detail.severity }}</span>
             </div>
-            <div v-else class="q-mt-sm muted">{{ AiCallReviewStatusEnum.fromCode(detail.reviewStatus)?.name }}</div>
-            <div v-if="detail.reviewError" class="q-mt-sm text-negative review-text">{{ detail.reviewError }}</div>
+            <div v-else class="review-label q-mt-xs">{{ reviewStatus?.name }}</div>
+            <div v-if="detail.reviewError" class="q-mt-xs text-negative review-text">{{ detail.reviewError }}</div>
+            <div v-if="detail.judgeModel" class="q-mt-xs review-label">{{ detail.judgeModel }}<span v-if="detail.reviewedAt"> · {{ detail.reviewedAt }}</span></div>
+            <div v-if="tags.length" class="q-mt-xs">
+              <q-chip v-for="tag in tags" :key="tag" dense outline size="sm">{{ tag }}</q-chip>
+            </div>
             <div v-if="detail.summary" class="q-mt-sm review-text">{{ detail.summary }}</div>
-            <div v-if="detail.did" class="q-mt-sm">
-              <span class="muted">{{ t('book_ai_call_review.detail.did') }}</span>
-              <span class="q-ml-xs review-text">{{ detail.did }}</span>
+            <div v-if="detail.did" class="q-mt-sm review-line">
+              <span class="review-label">{{ t('book_ai_call_review.detail.did') }}: </span>
+              <span class="review-text">{{ detail.did }}</span>
             </div>
-            <template v-if="problems.length">
-              <h6 class="q-mt-md">{{ t('book_ai_call_review.detail.problems') }}</h6>
-              <div v-for="(p, i) in problems" :key="i" class="issue">
-                <strong>{{ p.criterion }}</strong> <span class="review-text">{{ p.issue }}</span>
-                <button v-if="canMedia && issueTime(p)" class="text-action q-ml-xs" type="button"
+            <div v-if="problems.length" class="q-mt-sm">
+              <div class="review-label">{{ t('book_ai_call_review.detail.problems') }}</div>
+              <div v-for="(p, i) in problems" :key="i" class="review-line">
+                <span class="review-turn">[{{ turnNumber(p.turn) ?? '-' }}]</span>
+                <strong class="q-ml-xs">{{ p.criterion }}</strong>
+                <span v-if="p.severity" class="q-ml-xs" :style="{color: AiCallReviewSeverityEnum.fromCode(p.severity)?.color}">{{ p.severity }}</span>
+                <span class="q-ml-xs review-text">{{ p.issue }}</span>
+                <button v-if="canMedia && issueTime(p)" class="replay-time q-ml-xs" type="button"
                         @click="media.open(detail.deviceId, issueTime(p))">{{ t('reception_review.media.replay') }}</button>
               </div>
-            </template>
+            </div>
+            <h6 class="q-mt-lg">{{ t('book_ai_call_review.detail.ops') }}&nbsp;:</h6>
+            <div class="q-mt-xs" :style="{color: opsStatus?.color}">{{ opsStatus?.name || '-' }}</div>
+            <div v-if="detail.opsRemark" class="review-line review-text">{{ detail.opsRemark }}</div>
             <q-btn v-if="canUpdate && [1,2].includes(detail.reviewStatus)" class="shadow-1 component-outline-btn-grow q-mt-md"
                    no-caps unelevated :label="t('reception_review.rejudge')" @click="confirmRejudge = true"/>
           </section>
@@ -103,6 +118,7 @@ import {computed, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useGlobalStateStore} from '@/utils/global-state.js'
 import {AiCallReviewOpsStatusEnum, AiCallReviewStatusEnum, AiCallReviewSeverityEnum} from '@/constants/enums/book.js'
+import {receptionTimeline, storeClockOffset, turnNumber} from '@/utils/reception-timeline.js'
 import ReceptionMediaDialog from '@/ui/components/ReceptionMediaDialog.vue'
 import CaskComplexTable from '@/ui/components/CaskComplexTable.vue'
 import {tableReceptionReview} from '@/tables/book.js'
@@ -142,39 +158,19 @@ function passColor(pass) {
 }
 const dossier = computed(() => JSON.parse(detail.value?.dossier || '{}'))
 const events = computed(() => dossier.value.events || [])
-const timeline = computed(() => {
-  const groups = new Map()
-  for (const event of events.value) {
-    const key = event.turn ?? Symbol()
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(event)
-  }
-  return Array.from(groups.values(), turn => {
-    const played = new Map()
-    for (const event of turn) {
-      if (event.kind === 'playback') played.set(event.text, (played.get(event.text) ?? 0) + 1)
-    }
-    const lines = [], facts = []
-    for (const event of turn) {
-      if (event.kind === 'sentence' && played.get(event.text) > 0) {
-        played.set(event.text, played.get(event.text) - 1)
-      } else if (event.kind === 'system' || event.kind === 'sentence' && !dossier.value.incomplete) {
-        facts.push(event)
-      } else {
-        lines.push(event)
-      }
-    }
-    return {lines, facts}
-  })
-})
+const timeline = computed(() => receptionTimeline(events.value, dossier.value.incomplete))
+const reviewStatus = computed(() => AiCallReviewStatusEnum.fromCode(detail.value?.reviewStatus))
+const opsStatus = computed(() => AiCallReviewOpsStatusEnum.fromCode(detail.value?.opsStatus))
+const clockOffset = computed(() => storeClockOffset(detail.value, dossier.value))
 
 function issueTime(problem) {
   if (problem.turn == null) return null
-  return events.value.find(event => event.turn === 't' + problem.turn || String(event.turn) === String(problem.turn))?.at
+  return events.value.find(event => turnNumber(event.turn) === turnNumber(problem.turn))?.at
 }
-function offset(at) {
+function eventTime(at) {
+  if (clockOffset.value != null) return new Date(at + clockOffset.value).toISOString().slice(11, 19)
   const seconds = Math.max(0, Math.floor((at - dossier.value.startedAt) / 1000))
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 function verdict(pass) {
   return pass == null ? '—' : t('book_ai_call_review.' + (pass ? 'pass_true' : 'pass_false'))
@@ -210,25 +206,21 @@ async function submitRejudge(confirmed) {
 onMounted(search)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use "@/styles/review-detail";
+
 .review-table { padding: 2rem 5rem 0 .5rem; }
-.dossier { width: 72rem; max-width: 95vw !important; overflow-wrap: anywhere; }
-.dossier-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 2rem; }
-.session-fields { display: grid; grid-template-columns: auto 1fr; gap: .6rem 1rem; margin: 0; }
-.session-fields dt { font-weight: 600; }
-.session-fields dd { margin: 0; }
-.event { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: baseline; margin-top: .4rem; font-size: .9rem; line-height: 1.5; }
-.review-text { white-space: pre-wrap; }
-.event-time { font-size: .8rem; font-variant-numeric: tabular-nums; }
-.text-action { padding: 0; border: 0; background: transparent; color: rgb(var(--pointer)); font-family: inherit; text-align: left; cursor: pointer; }
-.text-action:hover { text-decoration: underline; }
-.muted { opacity: .65; }
-.role-customer { color: rgb(74, 124, 168); }
-.role-playback, .role-sentence { color: rgb(68, 117, 80); }
-:deep(.facts-header) { opacity: .7; font-size: .85rem; padding-left: 0; }
-.issue { margin-top: .4rem; padding-left: .65rem; border-left: 2px solid rgba(var(--text-color), .25); }
+.replay-time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.replay-time:hover, .replay-time:focus-visible { text-decoration: underline; }
+
 @media (max-width: 800px) {
   .review-table { padding: 1rem .5rem 0; }
-  .dossier-body { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 }
 </style>

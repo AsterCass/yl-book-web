@@ -810,7 +810,7 @@
   },
 
   "reception_review": {
-    "timeline": "Session timeline",
+    "timeline": "Transcript ([n] = turn)",
     "incomplete": "Partial session evidence. Available for review only.",
     "media": {
       "title": "On-site playback",

@@ -808,7 +808,7 @@
   },
 
   "reception_review": {
-    "timeline": "接待记录",
+    "timeline": "对话记录（[n] 为轮次）",
     "incomplete": "历史资料不完整，仅供回看。",
     "media": {
       "title": "现场回看",
