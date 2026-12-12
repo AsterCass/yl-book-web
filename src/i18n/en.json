@@ -761,6 +761,7 @@
   "yl_subsystem_appointment_card_info": "Card Info",
   "yl_subsystem_appointment_feedback": "Customer Feedback",
   "yl_subsystem_appointment_phone_request": "Phone Requests",
+  "yl_subsystem_appointment_reception_review": "Kiosk reception reviews",
   "yl_subsystem_appointment_ai_call_review": "AI Call Review",
 
   "book_phone_request": {
@@ -808,6 +809,38 @@
     }
   },
 
+  "reception_review": {
+    "incomplete": "Partial session evidence. Available for review only.",
+    "media": {
+      "title": "On-site playback",
+      "local_time": "Store local time",
+      "find": "Find recordings and logs",
+      "logs": "Logs for this date",
+      "replay": "Replay turn",
+      "no_device": "No device available.",
+      "unavailable": "Some recordings or logs could not be loaded. Try again later.",
+      "missing": "No recording found for this time.",
+      "expired": "Recording expired.",
+      "pending": "Upload pending.",
+      "failed": "Upload failed.",
+      "unconfigured": "Device recording directory or server read credentials are missing.",
+      "retry": "Playback failed. Search again to refresh the link."
+    },
+    "refresh": "Refresh",
+    "detail": "Session details",
+    "device": "Device",
+    "actions": "Actions",
+    "rejudge": "Rejudge",
+    "close": "Close",
+    "events": {
+      "customer": "Customer",
+      "screen": "Screen action",
+      "sentence": "Prepared speech",
+      "playback": "Playback",
+      "system": "System event",
+      "translation": "Translation"
+    }
+  },
   "book_ai_call_review": {
     "label": {
       "start_date": "Start Date",

@@ -759,6 +759,7 @@
   "yl_subsystem_appointment_card_info": "办卡信息",
   "yl_subsystem_appointment_feedback": "客户反馈",
   "yl_subsystem_appointment_phone_request": "电话需求",
+  "yl_subsystem_appointment_reception_review": "数字人接待复盘",
   "yl_subsystem_appointment_ai_call_review": "AI 通话复盘",
 
   "book_phone_request": {
@@ -806,6 +807,38 @@
     }
   },
 
+  "reception_review": {
+    "incomplete": "历史资料不完整，仅供回看。",
+    "media": {
+      "title": "现场回看",
+      "local_time": "门店当地时间",
+      "find": "查找录像和日志",
+      "logs": "当日日志",
+      "replay": "回看这一轮",
+      "no_device": "当前没有可回看的设备。",
+      "unavailable": "暂时无法完整读取录像或日志，请稍后重试。",
+      "missing": "没有找到覆盖这个时刻的录像或原声。",
+      "expired": "文件已过期。",
+      "pending": "文件待上传。",
+      "failed": "文件上传失败。",
+      "unconfigured": "设备录像目录或服务器读取凭据尚未配置。",
+      "retry": "播放失败，请重新查找以刷新播放链接。"
+    },
+    "refresh": "刷新",
+    "detail": "接待详情",
+    "device": "设备",
+    "actions": "操作",
+    "rejudge": "重新评判",
+    "close": "关闭",
+    "events": {
+      "customer": "顾客",
+      "screen": "屏幕操作",
+      "sentence": "准备播报",
+      "playback": "播放回报",
+      "system": "系统记录",
+      "translation": "翻译"
+    }
+  },
   "book_ai_call_review": {
     "label": {
       "start_date": "开始日期",

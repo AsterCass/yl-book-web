@@ -14,6 +14,7 @@ import ZyyBookEmail from "@/ui/views/book/ZyyBookEmail.vue";
 import ZyyBookCardInfo from "@/ui/views/book/ZyyBookCardInfo.vue";
 import ZyyBookFeedback from "@/ui/views/book/ZyyBookFeedback.vue";
 import ZyyBookPhoneRequest from "@/ui/views/book/ZyyBookPhoneRequest.vue";
+import ZyyBookReceptionReview from "@/ui/views/book/ZyyBookReceptionReview.vue";
 import ZyyBookAiCallReview from "@/ui/views/book/ZyyBookAiCallReview.vue";
 import ZyyUser from "@/ui/views/user/ZyyUser.vue";
 import ZyyStaff from "@/ui/views/staff/ZyyStaff.vue";
@@ -173,6 +174,20 @@ const router = createRouter({
                                         label: "yl_subsystem_appointment_ai_call_review",
                                         color: 'rgb(var(--full-container-background-color))',
                                         permission: 'book:ai-call-review'
+                                    },
+                                },
+                                {
+                                    // 数字人接待复盘
+                                    path: "receptionReview",
+                                    name: "bookReceptionReview",
+                                    component: ZyyBookReceptionReview,
+                                    meta: {
+                                        title: 'yl_subsystem_appointment_reception_review',
+                                        value: "bookReceptionReview",
+                                        header: "yl_subsystem_appointment_reception_review",
+                                        label: "yl_subsystem_appointment_reception_review",
+                                        color: 'rgb(var(--full-container-background-color))',
+                                        permission: 'book:reception-review'
                                     },
                                 },
                             ]
@@ -398,6 +413,7 @@ const parentRouteMap = {
     'bookCardInfo': 'subsystemMain',
     'bookFeedback': 'subsystemMain',
     'bookPhoneRequest': 'subsystemMain',
+    'bookReceptionReview': 'subsystemMain',
     'bookAiCallReview': 'subsystemMain',
 
     // subsystem -> subsystemMain

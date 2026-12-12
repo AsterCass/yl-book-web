@@ -373,65 +373,8 @@
       </q-card>
     </q-dialog>
 
-    <!-- 运营标记弹窗：处理状态 + 备注（保存空内容即清空），写法同预约管理的分配弹窗 -->
-    <q-dialog :model-value="showOps" transition-hide="fade" no-backdrop-dismiss no-shake
-              transition-show="fade" @hide="showOps = false">
-      <q-card class="component-cask-dialog-judgement-std" style="width: 46rem; max-width: 95vw !important">
-        <h5 style="font-weight: 600!important; margin-left: .5rem !important;">
-          {{ $t('book_ai_call_review.ops_dialog.title') }}
-        </h5>
-
-        <q-separator class="component-separator-base" inset spaced="1rem"/>
-
-        <div class="q-ma-md">
-          <h6>{{ $t('book_ai_call_review.ops_dialog.status_label') }}&nbsp;:</h6>
-          <q-select v-model="opsStatus" :menu-offset="[0, 5]" :options="opsStatusOptions"
-                    class="component-outline-input-grow q-mt-sm"
-                    dropdown-icon="fa-solid fa-caret-down" menu-anchor="bottom start"
-                    outlined popup-content-class="component-extra-card-std-limit"/>
-
-          <h6 class="q-mt-md">{{ $t('book_ai_call_review.ops_dialog.remark_label') }}&nbsp;:</h6>
-          <q-input v-model="opsRemark" class="component-outline-input-grow q-mt-sm" dense outlined
-                   :placeholder="t('book_ai_call_review.ops_dialog.remark_placeholder')"/>
-          <template v-if="opsVerdict">
-            <q-separator spaced="lg"/>
-            <div class="row q-col-gutter-sm">
-              <q-select class="col-6" outlined dense emit-value map-options v-model="opsVerdict.pass"
-                        :label="t('book_ai_call_review.edit.conclusion')" :options="passOptions"/>
-              <q-select class="col-6" outlined dense emit-value map-options v-model="opsVerdict.severity"
-                        :label="t('book_ai_call_review.detail.severity')" :options="severityOptions"/>
-            </div>
-            <q-select class="q-mt-md" outlined dense multiple use-chips v-model="opsVerdict.tags"
-                      :options="opsTags" :label="t('book_ai_call_review.edit.tags')"/>
-            <q-input class="q-mt-md" outlined dense autogrow v-model="opsVerdict.summary" :label="t('book_ai_call_review.edit.summary')"/>
-            <q-input class="q-mt-md" outlined dense autogrow v-model="opsVerdict.did" :label="t('book_ai_call_review.detail.did')"/>
-            <h6 class="q-mt-md">{{ t('book_ai_call_review.detail.problems') }}</h6>
-            <div v-for="(p,index) in opsVerdict.problems" :key="index" class="q-mt-md">
-              <div class="row q-col-gutter-sm">
-                <q-input class="col-4" outlined dense type="number" min="0" step="1" v-model.number="p.turn" :label="t('book_ai_call_review.edit.turn')"/>
-                <q-input class="col-4" outlined dense v-model="p.criterion" :label="t('book_ai_call_review.edit.criterion')" placeholder="C0–C10"/>
-                <q-select class="col-4" outlined dense emit-value map-options v-model="p.severity" :options="problemSeverityOptions" :label="t('book_ai_call_review.detail.severity')"/>
-              </div>
-              <q-input class="q-mt-sm" outlined dense autogrow v-model="p.issue" :label="t('book_ai_call_review.edit.issue')"/>
-              <q-btn flat dense no-caps color="negative" :label="t('book_ai_call_review.edit.remove')" @click="opsVerdict.problems.splice(index,1)"/>
-            </div>
-            <q-btn outline dense no-caps class="q-mt-sm" :label="t('book_ai_call_review.edit.add')"
-                   @click="opsVerdict.problems.push({turn:null, criterion:'', severity:'minor', issue:''})"/>
-          </template>
-        </div>
-
-        <div class="row q-mt-xl q-mb-md justify-evenly">
-          <q-btn class="shadow-1 component-full-btn-grow" no-caps unelevated :loading="opsSaving"
-                 @click="saveOps">
-            {{ $t('main_setting_save') }}
-          </q-btn>
-          <q-btn class="shadow-1 component-outline-btn-grow" no-caps unelevated
-                 @click="showOps = false">
-            {{ $t('main_setting_cancel') }}
-          </q-btn>
-        </div>
-      </q-card>
-    </q-dialog>
+    <review-ops-dialog ref="opsDialog" :can-update="canUpdate" :status-options="opsStatusOptions"
+                       :edit-form="bookAiCallReviewEditForm" :save="bookAiCallReviewOps" @saved="refreshOps"/>
 
     <!-- 短信消息：门店发给这通来电号码的历史短信 + 手动发送（号码与发件门店由后端从这条记录取） -->
     <cask-sms-dialog v-model="showSms" :review-id="smsReviewId"/>
@@ -468,6 +411,7 @@ import {
   bookAiCallReviewRejudge
 } from "@/api/book.js";
 import CaskDialogJudgment from "@/ui/components/CaskDialogJudgment.vue";
+import ReviewOpsDialog from "@/ui/components/ReviewOpsDialog.vue";
 import CaskSmsDialog from "@/ui/components/CaskSmsDialog.vue";
 import {smsIsUsNumber} from "@/utils/sms.js";
 import {
@@ -482,8 +426,6 @@ const {t, locale} = useI18n()
 const globalState = useGlobalStateStore()
 const canUpdate = computed(() => globalState.hasPermission('book:ai-call-review:update'))
 const reviewOperations = computed(() => tableAiCallReviewOperation.filter(op => op.name !== 'ops' || canUpdate.value))
-const severityOptions = AiCallReviewSeverityEnum.toSelectForm()
-const problemSeverityOptions = severityOptions.filter(option => option.value !== 'none')
 
 // 筛选：通话日期区间（默认不限）+ 复盘状态 / 结论 / 处理状态 / 结束方式 + 来电号码 / 关键词
 const selectStartDate = ref("")
@@ -894,74 +836,11 @@ function severityColor(severity) {
 
 // ===== 运营标记（处理状态 + 备注） =====
 
-const showOps = ref(false)
-const opsId = ref("")
-const opsStatus = ref(null)
-const opsRemark = ref("")
-// 保存中：按钮 loading 防重复提交
-const opsSaving = ref(false)
-
-const opsVersion = ref(null)
-const opsVerdict = ref(null)
-const opsTags = ref([])
-let openedVerdict = ''
-let opsRequest = 0
-
-function openOps(row) {
-  if (!canUpdate.value) return
-  const request = ++opsRequest
-  bookAiCallReviewEditForm(row.id).then(res => {
-    const form = res?.data?.data
-    if (!form || request !== opsRequest || !canUpdate.value) return
-    opsId.value = row.id
-    opsVersion.value = form.editVersion
-    opsStatus.value = AiCallReviewOpsStatusEnum.fromCodeToSelectFrom(form.opsStatus)
-    opsRemark.value = form.opsRemark || ''
-    opsTags.value = form.tagOptions
-    opsVerdict.value = form.verdict || null
-    openedVerdict = JSON.stringify(opsVerdict.value)
-    showOps.value = true
-  })
-}
-
-function saveOps() {
-  if (!canUpdate.value || opsSaving.value || !opsStatus.value) return
-  let verdict
-  if (opsVerdict.value && JSON.stringify(opsVerdict.value) !== openedVerdict) {
-    verdict = {...opsVerdict.value, problems: opsVerdict.value.problems.map(p => ({...p, turn: p.turn === '' ? null : p.turn}))}
-    if ((!verdict.pass && verdict.severity !== 'major') ||
-        (verdict.pass && !verdict.problems.length && verdict.severity !== 'none') ||
-        (verdict.problems.length && verdict.severity === 'none') ||
-        (verdict.problems.some(p => p.severity === 'major') && verdict.severity !== 'major')) {
-      notifyTopWarning(t('book_ai_call_review.edit.severity_conflict'))
-      return
-    }
-    if (verdict.problems.some(p => !p.criterion?.trim() || !p.issue?.trim() ||
-        (p.turn != null && (!Number.isInteger(p.turn) || p.turn < 0)))) {
-      notifyTopWarning(t('book_ai_call_review.edit.invalid_problem'))
-      return
-    }
-  }
-  opsSaving.value = true
-  bookAiCallReviewOps(opsId.value, {
-    editVersion: opsVersion.value,
-    opsStatus: opsStatus.value.value,
-    opsRemark: opsRemark.value,
-    verdict,
-  }).then(res => {
-    if (!res || !res.data) {
-      return
-    }
-    showOps.value = false
-    notifyTopPositive(t('book_ai_call_review.notify.ops_success'))
-    selectData(true)
-    // 详情弹窗开着就同步刷新里面的标记
-    if (showDetail.value && detail.value && detail.value.id === opsId.value) {
-      openDetail(detail.value)
-    }
-  }).finally(() => {
-    opsSaving.value = false
-  })
+const opsDialog = ref(null)
+function openOps(row) { opsDialog.value?.open(row) }
+function refreshOps(id) {
+  selectData(true)
+  if (showDetail.value && detail.value?.id === id) openDetail(detail.value)
 }
 
 function onOperationClick(name, row) {
@@ -1026,7 +905,6 @@ watch(locale, () => {
 </script>
 
 <style scoped lang="scss">
-
 // 对话里的一句：轮次 + 角色 + 正文；代码念的固定句淡显
 .review-line {
   margin-top: .25rem;
