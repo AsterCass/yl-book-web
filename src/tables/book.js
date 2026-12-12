@@ -688,6 +688,17 @@ export const tableAiCallReview = {
     showTableSetting: true,
 }
 
+// 数字人接待复盘使用同一套列格式、长文本换行、状态颜色和分页控件。
+export const tableReceptionReview = {
+    ...tableAiCallReview,
+    tableColumns: [
+        {name: 'startedAt', field: 'startedAt', align: 'center', labelKey: 'book_ai_call_review.detail.started'},
+        tableAiCallReviewCol.find(col => col.name === 'storeName'),
+        {name: 'deviceId', field: 'deviceId', align: 'center', labelKey: 'reception_review.device'},
+        ...tableAiCallReviewCol.filter(col => ['reviewStatusName', 'passName', 'summary', 'opsStatusName', 'operation'].includes(col.name)),
+    ],
+}
+
 // 详情（对话、工具调用、评判）+ 处理（运营标记：状态 / 备注）+ 短信消息（门店发给来电号码的历史短信与手动发送，
 // 只在来电号码是合法美加号码的行出现）。重判不放行内，入口只在详情弹窗里
 export const tableAiCallReviewOperation = [

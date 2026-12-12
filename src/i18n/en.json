@@ -810,6 +810,7 @@
   },
 
   "reception_review": {
+    "timeline": "Session timeline",
     "incomplete": "Partial session evidence. Available for review only.",
     "media": {
       "title": "On-site playback",

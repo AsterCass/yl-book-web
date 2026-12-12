@@ -1,33 +1,47 @@
 <template>
-  <q-dialog v-model="shown" @hide="reset">
+  <q-dialog v-model="shown" transition-show="fade" transition-hide="fade" @hide="reset">
     <q-card class="component-cask-dialog-judgement-std media-card">
-      <h5>{{ t('reception_review.media.title') }}</h5>
-      <q-separator class="component-separator-base" spaced/>
-      <q-form @submit="lookup()">
-        <q-select v-model="device" :options="devices" option-value="id" :option-label="deviceLabel"
-                  :label="t('reception_review.device')" emit-value map-options dense outlined/>
-        <q-input v-model="localTime" type="datetime-local" step="1" dense outlined stack-label class="q-mt-md"
-                 :label="t('reception_review.media.local_time') + (zone ? ' · ' + zone : '')"/>
-        <q-btn type="submit" class="component-outline-btn-grow q-mt-sm" no-caps :loading="loading"
-               :disable="!device || !localTime" :label="t('reception_review.media.find')"/>
-      </q-form>
-      <p v-if="result && result.state !== 'ok'" class="q-mt-md" role="status">{{ stateLabel(result.state) }}</p>
-      <section v-for="clip in result?.clips" :key="clip.name" class="q-mt-md">
-        <strong>{{ clip.name }}</strong>
-        <component v-if="clip.url" :is="clip.kind === 'audio' ? 'audio' : 'video'" :key="clip.url"
-                   class="player" :src="clip.url" controls preload="metadata"
-                   @loadedmetadata="$event.target.currentTime = clip.offset"
-                   @error="playError = true"/>
-        <div v-else>{{ stateLabel(clip.state) }}</div>
-      </section>
-      <p v-if="playError">{{ t('reception_review.media.retry') }}</p>
-      <section v-if="result?.logs?.length" class="q-mt-md">
-        <h6>{{ t('reception_review.media.logs') }}</h6>
-        <a v-for="file in result.logs" :key="file.url" class="log-link" :href="file.url"
-           target="_blank" rel="noopener noreferrer">{{ file.name }}</a>
-      </section>
-      <div class="row justify-end q-mt-md">
-        <q-btn v-close-popup class="component-outline-btn-grow" no-caps :label="t('reception_review.close')"/>
+      <h5 class="q-ml-sm text-weight-bold">{{ t('reception_review.media.title') }}</h5>
+      <q-separator class="component-separator-base" inset spaced="1rem"/>
+      <div class="q-ma-md">
+        <q-form @submit="lookup()">
+          <div class="media-fields">
+            <div class="media-field">
+              <h6><label for="review-media-device">{{ t('reception_review.device') }}</label></h6>
+              <q-select for="review-media-device" v-model="device" :options="devices" option-value="id" :option-label="deviceLabel"
+                        emit-value map-options dense outlined class="component-outline-input-grow" dropdown-icon="fa-solid fa-caret-down"
+                        menu-anchor="bottom start" :menu-offset="[0, 5]" popup-content-class="component-extra-card-std-limit"/>
+            </div>
+            <div class="media-field">
+              <h6><label for="review-media-time">{{ t('reception_review.media.local_time') }}</label></h6>
+              <q-input for="review-media-time" v-model="localTime" type="datetime-local" step="1"
+                       dense outlined class="component-outline-input-grow" :aria-describedby="zone ? 'review-media-zone' : undefined"/>
+              <small v-if="zone" id="review-media-zone" class="media-hint">{{ zone }}</small>
+            </div>
+          </div>
+          <q-btn type="submit" class="shadow-1 component-full-btn-grow q-mt-md" no-caps unelevated :loading="loading"
+                 :disable="!device || !localTime" :label="t('reception_review.media.find')"/>
+        </q-form>
+        <template v-if="result">
+          <q-separator class="component-separator-base" spaced="1rem"/>
+          <div v-if="result.state !== 'ok'" class="media-hint" role="status">{{ stateLabel(result.state) }}</div>
+          <section v-for="clip in result.clips" :key="clip.name" class="q-mt-sm">
+            <div class="text-weight-medium">{{ clip.name }}</div>
+            <component v-if="clip.url" :is="clip.kind === 'audio' ? 'audio' : 'video'" :key="clip.url"
+                       class="player q-mt-xs" :src="clip.url" controls preload="metadata"
+                       @loadedmetadata="$event.target.currentTime = clip.offset" @error="playError = true"/>
+            <div v-else class="media-hint">{{ stateLabel(clip.state) }}</div>
+          </section>
+          <div v-if="playError" class="q-mt-sm text-negative" role="status">{{ t('reception_review.media.retry') }}</div>
+          <section v-if="result.logs?.length" class="q-mt-md">
+            <h6>{{ t('reception_review.media.logs') }}</h6>
+            <a v-for="file in result.logs" :key="file.url" class="log-link q-mt-xs" :href="file.url"
+               target="_blank" rel="noopener noreferrer">{{ file.name }}</a>
+          </section>
+        </template>
+      </div>
+      <div class="row q-mt-xl q-mb-md justify-evenly">
+        <q-btn v-close-popup class="shadow-1 component-outline-btn-grow" no-caps unelevated :label="t('reception_review.close')"/>
       </div>
     </q-card>
   </q-dialog>
@@ -101,7 +115,14 @@ defineExpose({open})
 </script>
 
 <style scoped>
-.media-card { width: 46rem; max-width: 95vw !important; }
+.media-card { width: 46rem; max-width: 95vw !important; overflow-wrap: anywhere; }
+.media-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
+.media-field { display: grid; gap: .35rem; min-width: 0; }
+.media-field .q-field { min-width: 0 !important; }
+.media-hint { font-size: .85rem; opacity: .65; }
 .player { display: block; width: 100%; max-height: 48vh; }
-.log-link { display: block; overflow-wrap: anywhere; }
+.log-link { display: block; width: fit-content; max-width: 100%; color: rgb(var(--pointer)); }
+@media (max-width: 600px) {
+  .media-fields { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
