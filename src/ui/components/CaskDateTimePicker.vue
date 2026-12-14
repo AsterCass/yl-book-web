@@ -2,7 +2,7 @@
   <div>
     <q-input v-model="pickDatetime" tabindex="0" dense outlined
              :class="inputClass" :placeholder="placeholder"
-             no-error-icon mask="####-##-## ##:##" @update:modelValue="updateUiInput"
+             no-error-icon :mask="withSeconds ? '####-##-## ##:##:##' : '####-##-## ##:##'" @update:modelValue="updateUiInput"
     >
       <template v-slot:append>
         <q-icon name="fa-regular fa-clock" size="1.1rem" class="cursor-pointer">
@@ -41,6 +41,7 @@ const DEFAULT_TIME = "00:00"
 
 const emit = defineEmits(['update:modelValue']);
 const props = defineProps({
+  withSeconds: Boolean,
   modelValue: {
     type: String,
     required: true,
@@ -81,10 +82,11 @@ function syncUiFromInput() {
 }
 
 function updateUiInput() {
-  if (pickDatetime.value && pickDatetime.value.length >= 16) {
-    const thisDate = date.extractDate(pickDatetime.value, 'YYYY-MM-DD HH:mm')
+  const pattern = props.withSeconds ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD HH:mm'
+  if (pickDatetime.value && pickDatetime.value.length >= pattern.length) {
+    const thisDate = date.extractDate(pickDatetime.value, pattern)
     //这里的thisDate不一定对，需要自动矫正
-    pickDatetime.value = date.formatDate(thisDate, 'YYYY-MM-DD HH:mm')
+    pickDatetime.value = date.formatDate(thisDate, pattern)
   }
   syncUiFromInput()
   emit("update:modelValue", pickDatetime.value)
@@ -106,7 +108,8 @@ function emitPicked() {
   if (!dateUiInput.value || !timeUiInput.value) {
     return
   }
-  const datetimeStr = dateUiInput.value + " " + timeUiInput.value
+  const seconds = props.withSeconds ? ':' + (pickDatetime.value?.slice(17,19) || '').padStart(2,'0') : ''
+  const datetimeStr = dateUiInput.value + " " + timeUiInput.value + seconds
   if (datetimeStr !== pickDatetime.value) {
     pickDatetime.value = datetimeStr
     emit("update:modelValue", datetimeStr)

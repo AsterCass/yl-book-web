@@ -14,21 +14,38 @@
             </div>
             <div class="media-field">
               <h6>{{ t('reception_review.media.local_time') }}</h6>
-              <cask-date-time-picker v-model="localTime" input-class="component-outline-input-grow"/>
+              <cask-date-time-picker v-model="localTime" with-seconds placeholder="1970-01-01 00:00:00" input-class="component-outline-input-grow"/>
               <small v-if="zone" id="review-media-zone" class="media-hint">{{ zone }}</small>
             </div>
           </div>
           <q-btn type="submit" class="shadow-1 component-full-btn-grow q-mt-md" no-caps unelevated :loading="loading"
-                 :disable="!device || localTime.length !== 16" :label="t('reception_review.media.find')"/>
+                 :disable="!device || localTime?.length !== 19" :label="t('reception_review.media.find')"/>
         </q-form>
         <template v-if="result">
           <q-separator class="component-separator-base" spaced="1rem"/>
           <div v-if="result.state !== 'ok'" class="media-hint" role="status">{{ stateLabel(result.state) }}</div>
-          <section v-for="clip in result.clips" :key="clip.name" class="q-mt-sm">
-            <div class="text-weight-medium">{{ clip.name }}</div>
+          <section v-if="result.clips?.length" class="q-mt-sm">
+            <div class="row q-gutter-sm q-mb-sm">
+              <q-btn v-for="key in ['previous','current','next']" :key="key" no-caps unelevated
+                     :class="key === position ? 'component-full-btn-grow' : 'component-outline-btn-grow'"
+                     :aria-pressed="position === key" :disable="key !== 'current' && !result[key]?.url"
+                     :label="stateLabel(key)" @click="select(key)"/>
+            </div>
+            <div v-for="key in missingNeighbors" :key="key" class="media-hint">
+              {{ stateLabel(key) }} · {{ stateLabel(result[key]?.state || 'no_neighbor') }}
+            </div>
+            <div v-if="position === 'current' && result.clips.length > 1" class="row q-gutter-xs q-mt-xs">
+              <q-btn v-for="(part,i) in result.clips" :key="part.name" dense flat no-caps
+                     :class="{'text-weight-bold':partIndex === i}" :aria-pressed="partIndex === i"
+                     :label="t('reception_review.media.part',{n:i+1})" @click="select('current', i)"/>
+            </div>
+            <div class="q-mt-sm text-weight-medium" v-if="clip.startMs && clip.endMs">
+              {{ storeTime(clip.startMs,zone) }} – {{ storeTime(clip.endMs,zone) }}
+            </div>
+            <div class="media-hint">{{ clip.name }}</div>
             <component v-if="clip.url" :is="clip.kind === 'audio' ? 'audio' : 'video'" :key="clip.url"
                        class="player q-mt-xs" :src="clip.url" controls preload="metadata"
-                       @loadedmetadata="$event.target.currentTime = clip.offset" @error="playError = true"/>
+                       @loadedmetadata="seek($event.target)" @error="playError = true"/>
             <div v-else class="media-hint">{{ stateLabel(clip.state) }}</div>
           </section>
           <div v-if="playError" class="q-mt-sm text-negative" role="status">{{ t('reception_review.media.retry') }}</div>
@@ -58,18 +75,34 @@ const loading = ref(false), result = ref(null), playError = ref(false)
 const zone = computed(() => devices.value.find(d => d.id === device.value)?.timezone)
 const deviceLabel = d => d ? [d.storeName, d.name].filter(Boolean).join(' · ') : ''
 const stateLabel = state => t('reception_review.media.' + state)
+const position = ref('current'), partIndex = ref(0)
+const clip = computed(() => position.value === 'current' ? result.value.clips[partIndex.value] : result.value[position.value])
+const missingNeighbors = computed(() => ['previous','next'].filter(key => !result.value[key]?.url))
+let anchor = null
 let sequence = 0
+function select(key, index = result.value.currentIndex || 0) {
+  position.value = key
+  partIndex.value = index
+  playError.value = false
+}
+function seek(player) {
+  // 只有从句子或问题跳到对应分段时才提前播放。前一段默认从末尾往前看 30 秒。
+  const lead = position.value === 'current' && partIndex.value === (result.value.currentIndex || 0) ? anchor?.lead || 0 : 0
+  const at = position.value === 'previous' && Number.isFinite(player.duration) ? player.duration - 30 : clip.value.offset - lead
+  player.currentTime = Math.max(0, at)
+}
 function invalidate() {
   sequence++
   loading.value = false
   result.value = null
   playError.value = false
 }
-watch([device, localTime], invalidate, {flush:'sync'})
+watch([device, localTime], () => { anchor = null; invalidate() }, {flush:'sync'})
 watch(device, () => {
   if (zone.value) localTime.value = storeTime(Date.now(),zone.value)
 }, {flush:'sync'})
 function reset() {
+  anchor = null
   invalidate()
   devices.value = []
   device.value = null
@@ -77,11 +110,11 @@ function reset() {
 }
 function storeTime(at, timezone) {
   const parts = new Intl.DateTimeFormat('en-US', {timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit',
-    hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(at)
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'}).formatToParts(at)
   const p = Object.fromEntries(parts.map(x => [x.type,x.value]))
-  return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute
+  return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute + ':' + p.second
 }
-async function open(id, at) {
+async function open(id, at, sessionId, lead = 0) {
   reset()
   shown.value = true
   const current = ++sequence
@@ -92,19 +125,24 @@ async function open(id, at) {
     device.value = id ?? devices.value[0]?.id ?? null
     if (!zone.value) { result.value = {state:'no_device'}; return }
     localTime.value = storeTime(at ?? Date.now(), zone.value)
-    if (at != null) await lookup(at)
+    if (at != null) {
+      anchor = {at, sessionId, lead}
+      await lookup()
+    }
   } catch {
     if (sequence === current) result.value = {state:'unavailable'}
   }
 }
-async function lookup(at) {
+async function lookup() {
   invalidate()
   const current = sequence
   loading.value = true
   try {
-    const params = at != null ? {at} : {localTime:localTime.value.replace(' ', 'T') + ':00'}
+    const params = anchor ? {at:anchor.at, sessionId:anchor.sessionId} : {localTime:localTime.value.replace(' ', 'T')}
     const res = await mediaLookup({deviceId:device.value, ...params})
-    if (sequence === current) result.value = res?.data?.data || {state:'unavailable'}
+    if (sequence !== current) return
+    result.value = res?.data?.data || {state:'unavailable'}
+    select('current')
   } catch {
     if (sequence === current) result.value = {state:'unavailable'}
   } finally {

@@ -31,7 +31,7 @@
                    :class="{'review-line-code': line.kind === 'sentence'}">
                 <button v-if="canMedia" class="review-time replay-time" type="button"
                         :aria-label="t('reception_review.media.replay') + ' ' + eventTime(line.at)"
-                        @click="media.open(detail.deviceId, line.at)">{{ eventTime(line.at) }}</button>
+                        @click="media.open(detail.deviceId, line.at, dossier.sessionId, 3)">{{ eventTime(line.at) }}</button>
                 <span v-else class="review-time">{{ eventTime(line.at) }}</span>
                 <span v-if="line.turn != null" class="review-turn">[{{ turnNumber(line.turn) }}]</span>
                 <span class="review-role" :class="{'review-role-customer': line.kind === 'customer', 'review-role-ai': line.kind === 'playback'}">
@@ -64,7 +64,7 @@
               <div :style="{color: reviewStatus?.color}">{{ reviewStatus?.name || '-' }}</div>
             </div>
             <q-btn v-if="canMedia" class="shadow-2 component-full-btn-grow q-mt-md" no-caps push unelevated
-                   :label="t('reception_review.media.title')" @click="media.open(detail.deviceId, dossier.startedAt)"/>
+                   :label="t('reception_review.media.title')" @click="media.open(detail.deviceId, dossier.startedAt, dossier.sessionId)"/>
             <h6 class="q-mt-lg">{{ t('book_ai_call_review.detail.verdict') }}&nbsp;:</h6>
             <div v-if="detail.pass != null" class="q-mt-xs">
               <strong :style="{color: passColor(detail.pass)}">{{ verdict(detail.pass) }}</strong>
@@ -89,7 +89,7 @@
                 <span v-if="p.severity" class="q-ml-xs" :style="{color: AiCallReviewSeverityEnum.fromCode(p.severity)?.color}">{{ p.severity }}</span>
                 <span class="q-ml-xs review-text">{{ p.issue }}</span>
                 <button v-if="canMedia && issueTime(p)" class="replay-time q-ml-xs" type="button"
-                        @click="media.open(detail.deviceId, issueTime(p))">{{ t('reception_review.media.replay') }}</button>
+                        @click="media.open(detail.deviceId, issueTime(p), dossier.sessionId, 5)">{{ t('reception_review.media.replay') }}</button>
               </div>
             </div>
             <h6 class="q-mt-lg">{{ t('book_ai_call_review.detail.ops') }}&nbsp;:</h6>
