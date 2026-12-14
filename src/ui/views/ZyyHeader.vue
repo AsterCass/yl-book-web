@@ -95,6 +95,9 @@ function checkLogin() {
   //   backToLogin(thisRouter)
   // }
   userIsLogin().then(res => {
+    if (res?.data?.data === false) {
+      globalState.updateLoginToken(null)
+    }
     if (!res || !res.data || !res.data.data) {
       backToLogin(thisRouter)
     }

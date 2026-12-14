@@ -61,7 +61,7 @@
 
                     <div class="col-12">
                       <q-checkbox v-for="(thisSlot, index) in allRowSlot" :key="index"
-                                  v-model="thisSlot.visible" checked-icon="task_alt"
+                                  :model-value="visibleColumns.includes(thisSlot.name)" checked-icon="task_alt"
                                   unchecked-icon="panorama_fish_eye"
                                   :label="thisSlot.labelKey ? $t(thisSlot.labelKey) : thisSlot.label"
                                   @update:model-value="(val) => updateColVisible(thisSlot, val)"
@@ -208,6 +208,8 @@ import {
 } from "@/constants/enums/table.js";
 import CaskDialogImage from "@/ui/components/CaskDialogImage.vue";
 import {notifyTopWarning} from "@/utils/notification-tools";
+import {useTableColumns} from "@/utils/table-columns.js";
+import {useRoute} from "vue-router";
 import {useI18n} from 'vue-i18n'
 
 const {t} = useI18n()
@@ -268,7 +270,8 @@ const customSlot = ref([])
 const allRowSlot = ref([])
 const showImg = ref(false)
 const showImgSrc = ref("")
-const visibleColumns = ref([])
+// 当前每个列表页面一张表，按路由名区分，查询参数、语言和门店切换不影响列设置。
+const {visibleColumns, setColumnVisible} = useTableColumns(useRoute().name, props.tableBaseInfo.tableColumns)
 
 watch(() => props.multipleSelectData, () => {
   selectedData.value = props.multipleSelectData
@@ -309,9 +312,6 @@ const buildCustomSlot = () => {
           maxWidth: column.maxWidth ? column.maxWidth : '20rem',
         })
       }
-      // 列可见性：tableColumns 可选属性 defaultVisible，未设/true=默认显示；
-      // false=初始隐藏（【列可见性调整】里为非勾选态），用户勾选后才显示
-      const defaultVisible = column.defaultVisible !== false
       allRowSlot.value.push({
         align: column.align ? column.align : 'center',
         name: column.name,
@@ -321,11 +321,7 @@ const buildCustomSlot = () => {
         slotName: `header-cell-${column.name}`,
         sortableLite: column.sortableLite,
         sortStatus: ComplexTableSortedStatus.DEFAULT,
-        visible: defaultVisible,
       })
-      if (defaultVisible) {
-        visibleColumns.value.push(column.name)
-      }
     }
   }
 }
@@ -337,16 +333,9 @@ const updateSelect = () => {
 const updateColVisible = (col, val) => {
   if (visibleColumns.value.length <= 1 && val === false) {
     notifyTopWarning(t('complex_table_at_least_column'))
-    col.visible = true
     return
   }
-  if (val && !visibleColumns.value.includes(col.name)) {
-    visibleColumns.value.push(col.name)
-  }
-  if (!val && visibleColumns.value.includes(col.name)) {
-    visibleColumns.value = visibleColumns.value.filter(str => str !== col.name);
-  }
-
+  setColumnVisible(col.name, val)
 }
 
 const doSort = (name) => {

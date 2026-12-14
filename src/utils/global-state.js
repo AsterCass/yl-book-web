@@ -1,4 +1,5 @@
 import {defineStore} from 'pinia';
+import {clearTableColumnSettings} from './table-columns.js';
 
 export function createPersistedStatePlugin() {
     return (context) => {
@@ -89,6 +90,8 @@ export const useGlobalStateStore = defineStore('globalState', {
             this.refreshPageData()
         },
         updateLoginToken(token) {
+            // 登录成功、退出及登录失效都重置列设置，刷新页面恢复登录态时保留。
+            clearTableColumnSettings()
             if (token) {
                 this.loginToken = token;
             } else {
