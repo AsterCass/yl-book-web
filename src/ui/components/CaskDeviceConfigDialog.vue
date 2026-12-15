@@ -91,9 +91,9 @@ const drafts = ref({})
 const loading = ref(false)
 const saving = ref(false)
 
-// 两列（不分组、不加标题）：左列大模型与语音合成（upstream.* / tts.*），右列其余（调试口令、预约、人声检测、录像上传、终端版本），
+// 两列（不分组、不加标题）：左列大模型、语音合成与识别（upstream.* / tts.* / stt.*），右列其余（调试口令、预约、人声检测、录像上传、终端版本），
 // 各自按白名单顺序；后端加的新 key 落在右列
-const LEFT_COLUMN = key => key.startsWith('upstream.') || key.startsWith('tts.')
+const LEFT_COLUMN = key => key.startsWith('upstream.') || key.startsWith('tts.') || key.startsWith('stt.')
 
 const columnKeys = computed(() => {
   const shown = keyList.value.filter(meta => items.value[meta.key])

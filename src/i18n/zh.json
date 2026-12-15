@@ -725,6 +725,8 @@
         "tts_aliyun_api_key": { "label": "TTS 密钥" },
         "tts_aliyun_voice_zh": { "label": "中文音色", "hint": "例如 Cherry" },
         "tts_aliyun_voice_en": { "label": "英文音色", "hint": "例如 Cherry" },
+        "stt_aliyun_workspace_id": { "label": "语音识别工作空间 ID", "hint": "Qwen3-ASR-Flash 美国东部，清空后仅用本地识别" },
+        "stt_aliyun_api_key": { "label": "语音识别密钥", "hint": "对应工作空间的 API Key，未配置时仅用本地识别" },
         "kiosk_maintenance_pin": { "label": "调试口令", "hint": "4–8 位数字，一体机调试控制台的口令" },
         "booking_verify_phone": { "label": "手机号短信验证", "hint": "勾上时客人留手机号要输短信验证码（建单最后一步、查改取消前）；新设备默认勾上" },
         "booking_hourly_limit": { "label": "每小时预约上限", "hint": "默认 30；这台一体机一小时内最多新建几单，取消的也算" },
