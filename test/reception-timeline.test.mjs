@@ -1,9 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {receptionTimeline, storeClockOffset} from '../src/utils/reception-timeline.js'
+import {receptionTimeline, reviewSignals, storeClockOffset} from '../src/utils/reception-timeline.js'
 
 const e = (kind, text, seq, turn = 't1') => ({kind, text, seq, turn, at: 1234})
 const lines = events => receptionTimeline(events).flatMap(g => g.lines)
+
+test('diagnostic signals do not split a conversation or turn into transcript text', () => {
+  const events = [e('playback','Good',1), e('system','voice ready 0',null,null),
+    e('system','voice candidate 128',null,null), e('system','voice unknown 480',null,null),
+    e('system','voice empty 60000',null,null),e('playback','morning',2)]
+  const groups = receptionTimeline(events)
+  assert.equal(groups.length, 1)
+  assert.equal(groups[0].lines[0].text, 'Good morning')
+  assert.deepEqual(reviewSignals(events, groups), [{at:1234, code:'candidate',ms:128}])
+})
 
 test('old dossier with a farewell replacing speech never shows the rest of the answer', () => {
   const result = lines([e('sentence','开头'), e('sentence','没播'), e('system','playback-started'),
@@ -57,6 +67,11 @@ test('voice start for replay and the first non-filler response are matched by tu
   const line=lines(events)[0]
   assert.equal(line.at,300)
   assert.equal(line.stt.replyMs,2700)
+  assert.deepEqual(reviewSignals(events, receptionTimeline(events)), [])
+  const delayed = [...events.slice(0,-1),{...events.at(-1),at:4100}]
+  assert.deepEqual(reviewSignals(delayed, receptionTimeline(delayed)),[{at:1000,code:'slow',ms:3100}])
+  delayed.push(e('system','playback-reports-incomplete'))
+  assert.deepEqual(reviewSignals(delayed, receptionTimeline(delayed)),[])
   assert.equal(line.stt.waitMs,207)
   assert.equal(lines([{...events[0],text:events[0].text+' joined=true'},...events.slice(1)])[0].stt.joined,true)
   assert.equal(lines([...events,e('system','playback-reports-incomplete')])[0].stt.replyMs,undefined)

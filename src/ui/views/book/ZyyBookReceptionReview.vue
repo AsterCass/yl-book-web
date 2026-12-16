@@ -50,6 +50,15 @@
                 <td>{{ q.measured ? q.timeouts + ' / ' + q.limited : '—' }}</td>
                 <td :class="{'text-negative':q.maxRun >= 3}">{{ q.measured ? q.maxRun : '—' }}</td>
                 <td>{{ q.replies ? q.p50 + ' / ' + q.p90 + ' ms (' + q.replies + ')' : '—' }}</td>
+                <td>
+                  <template v-if="q.monitored">
+                    {{ t('reception_review.quality.monitored', {n:q.monitored}) }}
+                    <div v-for="(n, code) in q.voice" :key="code">{{ t('reception_review.signals.' + code) }} × {{ n }}</div>
+                  </template>
+                  <template v-else>—</template>
+                </td>
+                <td>{{ q.replies && q.slow != null ? q.slow + ' / ' + q.replies : '—' }}</td>
+                <td>{{ q.tts ? q.cached + ' / ' + q.tts : '—' }}</td>
                 <td>{{ q.measured ? q.cuts + ' / ' + q.audioErrors + ' / ' + q.missing : '—' }}</td>
               </tr>
             </tbody>
@@ -72,7 +81,18 @@
             <h6>{{ t('reception_review.timeline') }}&nbsp;:</h6>
             <div v-if="dossier.incomplete" class="q-mt-sm review-label">{{ t('reception_review.incomplete') }}</div>
             <div v-else-if="missingReports" class="q-mt-sm review-label">{{ t('reception_review.missing_reports') }}</div>
-            <div v-if="!events.length" class="q-mt-sm review-label">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
+            <q-expansion-item v-if="signals.length" dense dense-toggle class="q-mt-sm review-label"
+                              :label="t('reception_review.signals.title', {n: signals.length})">
+              <div class="q-mb-xs">{{ t('reception_review.signals.note') }}</div>
+              <div v-for="(signal, i) in signals" :key="i" class="review-line">
+                <button v-if="canMedia" class="review-time replay-time" type="button"
+                        @click="media.open(detail.deviceId, signal.at, dossier.sessionId, 3)">{{ eventTime(signal.at) }}</button>
+                <span v-else class="review-time">{{ eventTime(signal.at) }}</span>
+                {{ t('reception_review.signals.' + signal.code) }}
+                <span v-if="signal.ms != null"> · {{ signal.ms }} ms</span>
+              </div>
+            </q-expansion-item>
+            <div v-if="!timeline.length" class="q-mt-sm review-label">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
             <div v-for="(group, i) in timeline" :key="i" class="q-mt-sm">
               <div v-for="(line, j) in group.lines" :key="j" class="review-line">
                 <button v-if="canMedia" class="review-time replay-time" type="button"
@@ -184,7 +204,7 @@ import {computed, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useGlobalStateStore} from '@/utils/global-state.js'
 import {AiCallLangEnum, AiCallReviewOpsStatusEnum, AiCallReviewStatusEnum, AiCallReviewSeverityEnum} from '@/constants/enums/book.js'
-import {receptionTimeline, storeClockOffset, turnNumber} from '@/utils/reception-timeline.js'
+import {receptionTimeline, reviewSignals, storeClockOffset, turnNumber} from '@/utils/reception-timeline.js'
 import CaskDatePicker from '@/ui/components/CaskDatePicker.vue'
 import ReceptionMediaDialog from '@/ui/components/ReceptionMediaDialog.vue'
 import CaskComplexTable from '@/ui/components/CaskComplexTable.vue'
@@ -212,7 +232,7 @@ function onOperation(name, row) {
 }
 const devices = ref([])
 const quality = ref([]), showQuality = ref(false), loadingQuality = ref(false)
-const qualityKeys = ['group','coverage','routes','errors','run','latency','playback']
+const qualityKeys = ['group','coverage','routes','errors','run','latency','voice','slow','cache','playback']
 async function openQuality() {
   loadingQuality.value = true
   try {
@@ -223,9 +243,24 @@ async function openQuality() {
 }
 function factLabel(fact) {
   if (fact.text === 'playback-interrupted') return t('book_ai_call_review.detail.cut_tag')
+  if (fact.kind === 'system' && fact.text.startsWith('tool {')) {
+    try {
+      const tool = JSON.parse(fact.text.slice(5))
+      if (Number.isFinite(tool.elapsedMs)) {
+        const timing = t('reception_review.quality.' + (tool.batchSize > 1 ? 'batch' : 'tool'), tool)
+        const {elapsedMs, batchSize, ...evidence} = tool
+        return timing + ' · ' + JSON.stringify(evidence)
+      }
+    } catch { /* 档案截断时沿用原始事实 */ }
+  }
   if (!fact.timing) return fact.text
   const timing = fact.timing
-  if (timing.ttsMs != null) return t('reception_review.quality.tts', timing)
+  if (timing.ttsMs != null) {
+    const info = [t('reception_review.quality.tts', timing)]
+    if (timing.queueMs != null) info.push(t('reception_review.quality.queue', timing))
+    if (timing.cached) info.push(t('reception_review.quality.cached'))
+    return info.join(' · ')
+  }
   return ['modelFirstMs','modelMs','turnMs'].filter(k => timing[k] >= 0)
     .map(k => t('reception_review.quality.' + k) + ' ' + timing[k] + ' ms').join(' · ')
 }
@@ -278,6 +313,7 @@ const languages = computed(() => {
   return names.filter(Boolean).map(lang => AiCallLangEnum.fromCode(lang)?.name || lang).join(' → ')
 })
 const timeline = computed(() => receptionTimeline(events.value))
+const signals = computed(() => reviewSignals(events.value, timeline.value))
 const reviewStatus = computed(() => AiCallReviewStatusEnum.fromCode(detail.value?.reviewStatus))
 const opsStatus = computed(() => AiCallReviewOpsStatusEnum.fromCode(detail.value?.opsStatus))
 const clockOffset = computed(() => storeClockOffset(detail.value, dossier.value))

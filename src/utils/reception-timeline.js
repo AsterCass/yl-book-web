@@ -34,6 +34,30 @@ function estimatedPrefix(text, played, total) {
   return count ? chars.slice(0, count).join('') + '…' : ''
 }
 
+// 只接受约定的原因与有界时长。即使有诊断插入，同轮多句播放仍应连成一段。
+const voice = /^voice (candidate|short|pulse|playing|empty|error|weak|repeat|tail) ([0-9]{1,5})$/
+
+export function reviewSignals(events, groups) {
+  const signals = []
+  const errors = new Set()
+  for (const e of events) {
+    if (e.kind !== 'system') continue
+    const match = voice.exec(e.text)
+    if (match && Number(match[2]) <= 16000) {
+      signals.push({at:e.at, code:match[1], ms:Number(match[2])})
+    } else if ((e.text === 'tts-failed' || e.cause === 'audio-error') && !errors.has(key(e))) {
+      errors.add(key(e))
+      signals.push({at:e.at, code:'audio'})
+    }
+  }
+  for (const group of groups) {
+    for (const line of group.lines) {
+      if (line.stt?.replyMs >= 3000) signals.push({at:line.stt.speechEndAt, code:'slow', ms:line.stt.replyMs})
+    }
+  }
+  return signals.sort((a,b) => a.at - b.at)
+}
+
 export function receptionTimeline(events) {
   const prepared = new Map(), started = new Map(), played = new Map()
   const completed = new Set(), failed = new Set(), translations = new Set()
@@ -53,6 +77,7 @@ export function receptionTimeline(events) {
   let group, reply
   for (const event of events) {
     const {turn, kind, text, at, seq} = event
+    if (kind === 'system' && text.startsWith('voice ')) continue
     const id = key(event)
     if (kind === 'system' && text.startsWith('stt ')) {
       const match = /^stt (\w+) (\w+) ms=(\d+) audioMs=(\d+)(?: speechEndAt=(\d+) vadMs=(\d+) waitMs=(\d+) early=(true|false)(?: joined=(true))?)?$/.exec(text)

@@ -812,7 +812,30 @@
   },
 
   "reception_review": {
+    "signals": {
+      "title": "建议复听（{n} 处）",
+      "note": "以下为系统线索。现场有声音不一定是顾客在对设备说话，请结合录像核实。",
+      "candidate": "疑似人声未触发收音",
+      "short": "时长不足",
+      "pulse": "短脉冲被过滤",
+      "playing": "播报中未采纳",
+      "empty": "识别为空",
+      "error": "识别异常",
+      "weak": "弱短答未采纳",
+      "tail": "残音未采纳",
+      "repeat": "疑似重复提问",
+      "slow": "说完至首答",
+      "audio": "播报异常"
+    },
     "quality": {
+      "voice": "复听线索（待核实）",
+      "monitored": "已监测 {n} 次接待",
+      "tool": "{name} 耗时 {elapsedMs} ms",
+      "batch": "{name} 同批 {batchSize} 个工具共用时 {elapsedMs} ms",
+      "slow": "首答 ≥ 3 秒 / 有计时",
+      "cache": "缓存命中 / 有记录",
+      "queue": "排队 {queueMs} ms",
+      "cached": "已用缓存",
       "title": "质量统计",
       "group": "门店 / 设备 / 版本",
       "coverage": "有指标 / 会话",

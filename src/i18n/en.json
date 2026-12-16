@@ -814,7 +814,30 @@
   },
 
   "reception_review": {
+    "signals": {
+      "title": "Suggested checks ({n})",
+      "note": "These are clues. Check the recording to determine whether someone was addressing the kiosk.",
+      "candidate": "Possible speech below onset threshold",
+      "short": "Too short",
+      "pulse": "Pulse filtered",
+      "playing": "Ignored during playback",
+      "empty": "Empty transcript",
+      "error": "Recognition error",
+      "weak": "Weak response filtered",
+      "tail": "Trailing sound filtered",
+      "repeat": "Possible repeat",
+      "slow": "Delay until first reply",
+      "audio": "Playback error"
+    },
     "quality": {
+      "voice": "Unverified signals",
+      "monitored": "{n} sessions monitored",
+      "tool": "{name} took {elapsedMs} ms",
+      "batch": "{name} in batch of {batchSize}, total {elapsedMs} ms",
+      "slow": "First reply ≥ 3 s / Timed",
+      "cache": "Cached / Tracked",
+      "queue": "Queued {queueMs} ms",
+      "cached": "Cached",
       "title": "Quality",
       "group": "Store / device / version",
       "coverage": "Measured / visits",
