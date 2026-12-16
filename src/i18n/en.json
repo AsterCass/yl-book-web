@@ -728,6 +728,7 @@
         "tts_aliyun_voice_zh": { "label": "Chinese voice", "hint": "e.g. Cherry" },
         "tts_aliyun_voice_en": { "label": "English voice", "hint": "e.g. Cherry" },
         "stt_aliyun_workspace_id": { "label": "ASR workspace ID", "hint": "Qwen3-ASR-Flash US East. Clear to use local recognition only." },
+        "stt_aliyun_context": { "label": "Speech recognition context", "hint": "Optional store vocabulary and aliases. Service and staff names are added automatically. Skipped for short replies and translation. No customer data or secrets." },
         "stt_aliyun_api_key": { "label": "ASR API key", "hint": "Use the workspace API key. If unset, recognition stays local." },
         "kiosk_maintenance_pin": { "label": "Maintenance PIN", "hint": "4–8 digits, for the kiosk's debug console" },
         "booking_verify_phone": { "label": "Verify phone by text", "hint": "When checked, guests enter a texted code after typing their number (last step of booking, and before looking up, changing or cancelling). Checked by default for new devices" },

@@ -31,6 +31,15 @@
                 </div>
               </div>
             </template>
+            <template v-else-if="meta.key === 'stt.aliyun.context'">
+              <h6 style="white-space: nowrap; margin-left: 12px!important; align-self: flex-start;">{{ keyLabel(meta) }}&nbsp;:</h6>
+              <div>
+                <q-input :model-value="drafts[meta.key]" class="component-outline-input-textarea-grow asr-context" borderless
+                         type="textarea" rows="3" counter :maxlength="meta.maxLength" autocomplete="off"
+                         @update:model-value="val => drafts[meta.key] = (val || '').replace(/[\r\n\t]+/g, ' ')"/>
+                <div class="q-mt-xs" style="opacity: 0.5; font-size: 0.85rem; max-width: 24rem">{{ keyHint(meta) }}</div>
+              </div>
+            </template>
             <template v-else>
               <h6 style="white-space: nowrap; margin-left: 12px!important;">{{ keyLabel(meta) }}&nbsp;:</h6>
               <q-input v-model="drafts[meta.key]" class="component-outline-input-grow" dense outlined
@@ -225,6 +234,10 @@ function placeholder(meta, item) {
 <style scoped lang="scss">
 
 /* 两列等宽：外层两条 1fr 轨道（最小宽度各自由内容撑开、取较宽的那一列），每列内部是 名称 | 输入框 的网格 */
+:deep(.asr-context textarea) {
+  height: 6.5rem;
+}
+
 .device-config-two-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
