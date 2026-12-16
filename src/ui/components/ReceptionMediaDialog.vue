@@ -43,9 +43,17 @@
               {{ storeTime(clip.startMs,zone) }} – {{ storeTime(clip.endMs,zone) }}
             </div>
             <div class="media-hint">{{ clip.name }}</div>
-            <component v-if="clip.url" :is="clip.kind === 'audio' ? 'audio' : 'video'" :key="clip.url"
-                       class="player q-mt-xs" :src="clip.url" controls preload="metadata"
-                       @loadedmetadata="seek($event.target)" @error="playError = true"/>
+            <div v-if="clip.url" class="row items-center q-gutter-sm q-my-xs">
+              <q-btn v-for="side in ['both', 'mic', 'ai']" :key="side" dense no-caps unelevated
+                     :class="channel === side ? 'component-full-btn-grow' : 'component-outline-btn-grow'"
+                     :aria-pressed="channel === side" :disable="splitting"
+                     :label="t('reception_review.channels.' + side)" @click="switchChannel(side)"/>
+              <q-spinner v-if="splitting"/>
+            </div>
+            <div v-if="channelError" class="media-hint" role="status">{{ t('reception_review.channels.error') }}</div>
+            <component v-if="clip.url" :is="clip.kind === 'audio' ? 'audio' : 'video'" :key="blobUrl || clip.url"
+                       ref="player" class="player q-mt-xs" :src="blobUrl || clip.url" controls preload="metadata"
+                       @loadedmetadata="seek($event.target)" @error="playerFailed"/>
             <div v-else class="media-hint">{{ stateLabel(clip.state) }}</div>
           </section>
           <div v-if="playError" class="q-mt-sm text-negative" role="status">{{ t('reception_review.media.retry') }}</div>
@@ -64,20 +72,72 @@
 </template>
 
 <script setup>
-import {computed, ref, watch} from 'vue'
+import {computed, ref, watch, onBeforeUnmount} from 'vue'
 import {useI18n} from 'vue-i18n'
 import CaskDateTimePicker from '@/ui/components/CaskDateTimePicker.vue'
-import {mediaDevices, mediaLookup} from '@/api/receptionReview.js'
+import {audioRouter, clipBlob} from '@/utils/reception-audio.js'
+import {mediaDevices, mediaLookup, mediaClip} from '@/api/receptionReview.js'
 
 const {t} = useI18n()
 const shown = ref(false), devices = ref([]), device = ref(null), localTime = ref('')
 const loading = ref(false), result = ref(null), playError = ref(false)
 const zone = computed(() => devices.value.find(d => d.id === device.value)?.timezone)
-const deviceLabel = d => d ? [d.storeName, d.name].filter(Boolean).join(' · ') : ''
+const deviceLabel = d => d ? [d.storeName, d.name || d.id].filter(Boolean).join(' · ') : ''
 const stateLabel = state => t('reception_review.media.' + state)
 const position = ref('current'), partIndex = ref(0)
-const clip = computed(() => position.value === 'current' ? result.value.clips[partIndex.value] : result.value[position.value])
+const clip = computed(() => position.value === 'current' ? result.value?.clips?.[partIndex.value] : result.value?.[position.value])
 const missingNeighbors = computed(() => ['previous','next'].filter(key => !result.value[key]?.url))
+const player = ref(null), channel = ref('both'), blobUrl = ref('')
+const splitting = ref(false), channelError = ref(false)
+let ctx, route, pending, resume
+function clearAudio() {
+  pending?.abort()
+  pending = route = resume = null
+  ctx?.close().catch(() => {})
+  ctx = null
+  if (blobUrl.value) URL.revokeObjectURL(blobUrl.value)
+  blobUrl.value = ''
+  channel.value = 'both'
+  splitting.value = channelError.value = false
+}
+watch(() => clip.value?.url, clearAudio, {flush:'sync'})
+onBeforeUnmount(clearAudio)
+function playerFailed(event) {
+  if (event?.target && event.target !== player.value) return
+  if (!blobUrl.value) { playError.value = true; return }
+  const saved = resume
+  clearAudio()
+  resume = saved
+  channelError.value = true
+}
+async function switchChannel(side) {
+  if (!clip.value?.url || splitting.value || channel.value === side) return
+  const task = pending = new AbortController()
+  channelError.value = false
+  try {
+    ctx ??= new AudioContext()
+    splitting.value = true
+    await ctx.resume()
+    if (task.signal.aborted) return
+    if (route) {
+      route(side)
+      channel.value = side
+      splitting.value = false
+      return
+    }
+    const blob = await clipBlob(clip.value, device.value, mediaClip, task.signal)
+    if (task.signal.aborted || !player.value) return
+    const old = player.value
+    resume = {at: old.currentTime, playing: !old.paused, volume: old.volume, muted: old.muted, rate: old.playbackRate}
+    old.pause()
+    channel.value = side
+    blobUrl.value = URL.createObjectURL(blob)
+  } catch {
+    if (task.signal.aborted) return
+    clearAudio()
+    channelError.value = true
+  }
+}
 let anchor = null
 let sequence = 0
 function select(key, index = result.value.currentIndex || 0) {
@@ -86,6 +146,25 @@ function select(key, index = result.value.currentIndex || 0) {
   playError.value = false
 }
 function seek(player) {
+  if (resume) {
+    if (blobUrl.value) {
+      try {
+        route = audioRouter(ctx, ctx.createMediaElementSource(player))
+        route(channel.value)
+      } catch {
+        playerFailed()
+        return
+      }
+    }
+    player.currentTime = resume.at
+    player.volume = resume.volume
+    player.muted = resume.muted
+    player.playbackRate = resume.rate
+    if (resume.playing) player.play().catch(() => {})
+    resume = null
+    splitting.value = false
+    return
+  }
   // 只有从句子或问题跳到对应分段时才提前播放。前一段默认从末尾往前看 30 秒。
   const lead = position.value === 'current' && partIndex.value === (result.value.currentIndex || 0) ? anchor?.lead || 0 : 0
   const at = position.value === 'previous' && Number.isFinite(player.duration) ? player.duration - 30 : clip.value.offset - lead

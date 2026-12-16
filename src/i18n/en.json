@@ -813,6 +813,46 @@
   },
 
   "reception_review": {
+    "missing_reports": "Some playback reports are missing. Verify against the recording.",
+    "fallback": {
+      "timeout": "Cloud timeout",
+      "http_429": "Rate limited",
+      "unconfigured": "Cloud not configured",
+      "request_error": "Request failed",
+      "silence": "Silence",
+      "empty": "Empty result"
+    },
+    "version": "Kiosk version",
+    "requested": "End requested",
+    "end": {
+      "button": "End button pressed",
+      "idle": "Idle timeout",
+      "ai": "Ended by AI",
+      "translate": "Translation closed",
+      "debug": "Debug stop",
+      "restart": "Session restarted",
+      "core-gone": "Core disconnected",
+      "bye": "Legacy farewell (initiator unknown)",
+      "unknown": "Unknown"
+    },
+    "partial": "Partial playback",
+    "estimate": "Text estimated from duration",
+    "unknown_playback": "Playback started, completion unknown",
+    "cut": {
+      "replaced": "Replaced",
+      "interrupt": "Interrupted",
+      "translation": "Translation switch",
+      "audio-error": "Audio error",
+      "ended": "Session ended"
+    },
+    "recognition": "Recognition {ms} ms, audio {audio} ms",
+    "local_reason": "Local reason",
+    "channels": {
+      "both": "Stereo",
+      "mic": "Microphone only",
+      "ai": "AI only",
+      "error": "Channel isolation unavailable. Original playback retained."
+    },
     "timeline": "Transcript ([n] = turn)",
     "incomplete": "Partial session evidence. Available for review only.",
     "media": {

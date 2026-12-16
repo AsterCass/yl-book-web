@@ -2,17 +2,17 @@ export function turnNumber(turn) {
   return turn == null ? null : String(turn).replace(/^t(?=\d+$)/, '')
 }
 
-// 详情接口给的是门店当地的开始时间（精确到分钟），档案给的是同一时刻的毫秒时间戳。
-// 缺少锚点或会话跨夏令时切换时，保留相对时间，避免套用查看者的时区。
-function minuteOffset(local, at) {
-  if (!/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d$/.test(local) || !Number.isFinite(at)) return null
-  const utc = Date.parse(local.replace(' ', 'T') + ':00Z')
-  return Number.isFinite(utc) ? utc - Math.floor(at / 60000) * 60000 : null
+// 门店时间旧版精确到分钟，新版到秒，不能套用浏览器时区。
+function offset(local, at) {
+  if (!/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$/.test(local) || !Number.isFinite(at)) return null
+  const unit = local.length === 16 ? 60000 : 1000
+  const utc = Date.parse(local.replace(' ', 'T') + 'Z')
+  return Number.isFinite(utc) ? utc - Math.floor(at / unit) * unit : null
 }
 
 export function storeClockOffset(detail, dossier) {
-  const start = minuteOffset(detail?.startedAt, dossier.startedAt)
-  const end = minuteOffset(detail?.endedAt, dossier.endedAt)
+  const start = offset(detail?.startedAt, dossier.startedAt)
+  const end = offset(detail?.endedAt, dossier.endedAt)
   return end != null && end !== start ? null : start
 }
 
@@ -22,63 +22,100 @@ function joinSpeech(previous, next) {
   return previous + (space ? ' ' : '') + next
 }
 
-export function receptionTimeline(events, incomplete) {
-  const playedByTurn = new Map()
-  for (const event of events) {
-    if (event.kind !== 'playback' || event.turn == null) continue
-    if (!playedByTurn.has(event.turn)) playedByTurn.set(event.turn, new Map())
-    const played = playedByTurn.get(event.turn)
-    played.set(event.text, (played.get(event.text) || 0) + 1)
+const key = event => String(event.turn) + '/' + (event.seq ?? 'legacy')
+const isPrepared = e => e.kind === 'sentence' || (e.kind === 'translation' && e.turn != null)
+const isCut = e => e.kind === 'system' && e.text === 'playback-cut'
+
+// 字符比例只用于界面辅助定位，不能写回裁判或对话。合成失败时尾部长度未知。
+function estimatedPrefix(text, played, total) {
+  if (!text || !(played > 0 && total > played)) return ''
+  const chars = Array.from(text)
+  const count = Math.floor(chars.length * played / total)
+  return count ? chars.slice(0, count).join('') + '…' : ''
+}
+
+export function receptionTimeline(events) {
+  const prepared = new Map(), started = new Map(), played = new Map()
+  const completed = new Set(), failed = new Set(), translations = new Set()
+  const legacyKey = e => key(e) + '/' + e.text
+  for (const e of events) {
+    if (isPrepared(e)) {
+      if (e.seq != null) prepared.set(key(e), e.text)
+      if (e.kind === 'translation') translations.add(e.turn)
+    }
+    if (e.kind === 'playback' || isCut(e)) completed.add(key(e))
+    if (e.kind === 'playback' && e.seq == null) played.set(legacyKey(e), (played.get(legacyKey(e)) || 0) + 1)
+    if (e.kind === 'system' && e.text === 'tts-failed') failed.add(key(e))
   }
 
-  const groups = []
-  let group, reply, startedAt
+  const groups = [], seen = new Set()
+  let group, reply, stt
   for (const event of events) {
-    // 保留事件原顺序。屏幕操作或打断之后，同一轮后续的播报另起一行。
-    if (!group || event.turn == null || group.turn !== event.turn) {
-      group = {turn: event.turn, lines: [], facts: [], toolCount: 0}
+    const {turn, kind, text, at, seq} = event
+    const id = key(event)
+    if (kind === 'system' && text.startsWith('stt ')) {
+      const match = /^stt (\w+) (\w+) ms=(\d+) audioMs=(\d+)$/.exec(text)
+      if (match) {
+        stt = {provider: match[1], reason: match[2], ms: Number(match[3]), audioMs: Number(match[4])}
+        continue
+      }
+    }
+    if (!group || turn !== group.turn) {
+      group = {turn, lines: [], facts: [], toolCount: 0}
       groups.push(group)
       reply = null
-      startedAt = null
     }
-    if (event.kind === 'system') {
+    if (isPrepared(event)) {
+      if (seq != null && completed.has(id)) continue
+      const count = played.get(legacyKey(event))
+      if (seq == null && count > 0) {
+        played.set(legacyKey(event), count - 1)
+        continue
+      }
       group.facts.push(event)
-      if (event.text === 'playback-interrupted') {
-        if (reply) reply.cut = true
+      continue
+    }
+    const speech = {kind: translations.has(turn) ? 'translation' : 'playback', turn, at, text: ''}
+    if (kind === 'system' && text === 'playback-started') {
+      started.set(id, at)
+      if (!completed.has(id)) {
+        group.lines.push({...speech, unknown: true})
         reply = null
-        startedAt = null
-      } else if (event.text === 'playback-started') {
-        reply = null
-        startedAt = event.at
-      } else if (event.text.startsWith('tools ')) {
-        group.toolCount += event.text.slice(6).split(',').filter(Boolean).length
       }
       continue
     }
-    if (event.kind === 'sentence') {
-      const played = playedByTurn.get(event.turn)
-      if (played?.get(event.text) > 0) {
-        played.set(event.text, played.get(event.text) - 1)
-        continue
-      }
-      if (!incomplete) {
-        group.facts.push(event)
-        continue
-      }
-    }
-    if (event.kind === 'playback') {
-      if (reply) {
-        reply.text = joinSpeech(reply.text, event.text)
+    if (kind === 'playback' || isCut(event)) {
+      if (seq != null && seen.has(id)) continue
+      seen.add(id)
+      speech.at = started.get(id) ?? at
+      started.delete(id)
+      if (isCut(event) || failed.has(id)) {
+        group.facts.push(event.kind === 'playback' ? {...event, kind:'sentence'} : event)
+        if (event.playedMs > 0 || kind === 'playback') {
+          const prefix = failed.has(id) ? '' : estimatedPrefix(prepared.get(id), event.playedMs, event.totalMs)
+          group.lines.push({...speech, partial: true, text: prefix, playedMs: event.playedMs,
+            cause: failed.has(id) ? 'audio-error' : event.cause})
+        }
+        reply = null
+      } else if (reply) {
+        reply.text = joinSpeech(reply.text, text)
       } else {
-        reply = {...event, at: startedAt ?? event.at}
+        reply = {...speech, text}
         group.lines.push(reply)
       }
-      startedAt = null
-    } else {
-      group.lines.push(event)
-      reply = null
-      startedAt = null
+      continue
     }
+    if (kind === 'system') {
+      group.facts.push(event)
+      if (text === 'playback-interrupted') reply = null
+      if (text.startsWith('tools ')) group.toolCount += text.slice(6).split(',').filter(Boolean).length
+      continue
+    }
+    if (stt && (kind === 'customer' || kind === 'translation')) {
+      group.lines.push({...event, stt})
+      stt = null
+    } else group.lines.push(event)
+    reply = null
   }
   return groups.filter(group => group.lines.length || group.facts.length)
 }

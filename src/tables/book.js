@@ -694,8 +694,9 @@ export const tableReceptionReview = {
     tableColumns: [
         {name: 'startedAt', field: 'startedAt', align: 'center', labelKey: 'book_ai_call_review.detail.started'},
         tableAiCallReviewCol.find(col => col.name === 'storeName'),
-        {name: 'deviceId', field: 'deviceId', align: 'center', labelKey: 'reception_review.device'},
-        ...tableAiCallReviewCol.filter(col => ['reviewStatusName', 'passName', 'summary', 'opsStatusName', 'operation'].includes(col.name)),
+        {name: 'deviceName', field: 'deviceName', align: 'center', labelKey: 'reception_review.device'},
+        {name: 'endedByName', field: 'endedByName', align: 'center', labelKey: 'book_ai_call_review.label.ended_by'},
+        ...tableAiCallReviewCol.filter(col => ['reviewStatusName', 'passName', 'severityName', 'summary', 'opsStatusName', 'operation'].includes(col.name)),
     ],
 }
 

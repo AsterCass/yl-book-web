@@ -811,6 +811,46 @@
   },
 
   "reception_review": {
+    "missing_reports": "部分播放回报未送达，实际播报请查现场回看。",
+    "fallback": {
+      "timeout": "云端超时",
+      "http_429": "云端限流",
+      "unconfigured": "未配置云端",
+      "request_error": "请求失败",
+      "silence": "静音",
+      "empty": "云端无结果"
+    },
+    "version": "终端版本",
+    "requested": "发起结束",
+    "end": {
+      "button": "终端点击结束",
+      "idle": "无操作超时",
+      "ai": "数字人主动结束",
+      "translate": "退出翻译",
+      "debug": "调试结束",
+      "restart": "重新开始会话",
+      "core-gone": "本地服务中断",
+      "bye": "旧版告别（发起方未知）",
+      "unknown": "未知"
+    },
+    "partial": "未播完",
+    "estimate": "文字按时长估算",
+    "unknown_playback": "已开始播放，未收到完整回报",
+    "cut": {
+      "replaced": "后续播报替换",
+      "interrupt": "被打断",
+      "translation": "切换翻译",
+      "audio-error": "音频异常",
+      "ended": "会话结束"
+    },
+    "recognition": "识别 {ms} ms，录音 {audio} ms",
+    "local_reason": "本地识别原因",
+    "channels": {
+      "both": "双声道",
+      "mic": "只听麦克风",
+      "ai": "只听数字人",
+      "error": "单声道暂不可用，已保留原始播放。"
+    },
     "timeline": "对话记录（[n] 为轮次）",
     "incomplete": "历史资料不完整，仅供回看。",
     "media": {

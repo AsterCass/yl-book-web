@@ -1,15 +1,28 @@
 <template>
   <div class="full-width">
     <div class="row items-center">
-      <div class="q-ml-md"><h6><label for="reception-status">{{ t('book_ai_call_review.label.ops_status') }} :</label></h6></div>
-      <q-select for="reception-status" v-model="filter" :options="statusOptions" emit-value map-options clearable outlined
-                class="q-ma-md component-outline-input-grow" clear-icon="fa-solid fa-xmark" dropdown-icon="fa-solid fa-caret-down"
-                menu-anchor="bottom start" :menu-offset="[0, 5]" popup-content-class="component-extra-card-std-limit"
-                @update:model-value="search"/>
+      <div v-for="item in dates" :key="item.key" class="row no-wrap items-center">
+        <div class="q-ml-md"><h6>{{ t(item.label) }}&nbsp;:</h6></div>
+        <cask-date-picker v-model="filter[item.key]" class="q-ma-md" input-class="component-outline-input-grow"/>
+      </div>
+      <div v-for="item in filters" :key="item.key" class="row no-wrap items-center">
+        <div class="q-ml-md"><h6><label :for="'reception-' + item.key">{{ item.label }}&nbsp;:</label></h6></div>
+        <q-select :for="'reception-' + item.key" v-model="filter[item.key]" :options="item.options"
+                  emit-value map-options clearable dense outlined class="q-ma-md component-outline-input-grow"
+                  clear-icon="fa-solid fa-xmark" dropdown-icon="fa-solid fa-caret-down" menu-anchor="bottom start"
+                  :menu-offset="[0, 5]" popup-content-class="component-extra-card-std-limit"/>
+      </div>
+      <div class="row no-wrap items-center">
+        <div class="q-ml-md"><h6>{{ t('book_ai_call_review.label.keyword') }}&nbsp;:</h6></div>
+        <q-input v-model="filter.keyword" class="q-ma-md component-outline-input-std" dense outlined
+                 :placeholder="t('book_ai_call_review.placeholder.keyword')" @keyup.enter="search"/>
+      </div>
     </div>
     <div class="row items-center">
       <q-btn class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
              :label="t('book_ai_call_review.button.query')" @click="search"/>
+      <q-btn class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
+             :label="t('book_ai_call_review.button.clear')" @click="clearSearch"/>
       <q-btn v-if="canMedia" class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
              :label="t('reception_review.media.title')" @click="media.open()"/>
     </div>
@@ -25,10 +38,10 @@
           <section class="review-transcript">
             <h6>{{ t('reception_review.timeline') }}&nbsp;:</h6>
             <div v-if="dossier.incomplete" class="q-mt-sm review-label">{{ t('reception_review.incomplete') }}</div>
+            <div v-else-if="missingReports" class="q-mt-sm review-label">{{ t('reception_review.missing_reports') }}</div>
             <div v-if="!events.length" class="q-mt-sm review-label">{{ t('book_ai_call_review.detail.no_transcript') }}</div>
             <div v-for="(group, i) in timeline" :key="i" class="q-mt-sm">
-              <div v-for="(line, j) in group.lines" :key="j" class="review-line"
-                   :class="{'review-line-code': line.kind === 'sentence'}">
+              <div v-for="(line, j) in group.lines" :key="j" class="review-line">
                 <button v-if="canMedia" class="review-time replay-time" type="button"
                         :aria-label="t('reception_review.media.replay') + ' ' + eventTime(line.at)"
                         @click="media.open(detail.deviceId, line.at, dossier.sessionId, 3)">{{ eventTime(line.at) }}</button>
@@ -39,7 +52,9 @@
                 </span>
                 <span>:&nbsp;</span>
                 <span class="review-text">{{ line.text }}</span>
-                <span v-if="line.cut" class="review-tag">〔{{ t('book_ai_call_review.detail.cut_tag') }}〕</span>
+                <span v-if="line.unknown" class="review-tag">{{ t('reception_review.unknown_playback') }}</span>
+                <span v-if="line.partial" class="review-tag">〔{{ partialLabel(line) }}〕</span>
+                <span v-if="line.stt" class="review-tag">〔{{ sttLabel(line.stt) }}〕</span>
               </div>
               <q-expansion-item v-if="group.facts.length" dense dense-toggle class="q-ml-md"
                                 header-class="review-expansion-header" :label="group.toolCount
@@ -56,9 +71,20 @@
           <section class="review-aside">
             <div class="review-fields">
               <h6>{{ t('book_ai_call_review.detail.store') }}&nbsp;:</h6><div>{{ detail.storeName || '-' }}</div>
-              <h6>{{ t('reception_review.device') }}&nbsp;:</h6><div>{{ detail.deviceId || '-' }}</div>
+              <h6>{{ t('reception_review.device') }}&nbsp;:</h6><div>{{ detail.deviceName || detail.deviceId || '-' }}
+                <div v-if="detail.deviceName" class="review-label">{{ detail.deviceId }}</div>
+              </div>
+              <template v-if="dossier.serviceVersion || detail.serviceVersion">
+                <h6>{{ t('reception_review.version') }}&nbsp;:</h6><div>{{ dossier.serviceVersion || detail.serviceVersion }}</div>
+              </template>
               <h6>{{ t('book_ai_call_review.detail.started') }}&nbsp;:</h6><div>{{ detail.startedAt || '-' }}</div>
+              <h6>{{ t('book_ai_call_review.label.ended_by') }}&nbsp;:</h6>
+              <div>{{ endLabel(detail.endedBy || dossier.reason) }}</div>
+              <template v-if="dossier.endRequestedAt">
+                <h6>{{ t('reception_review.requested') }}&nbsp;:</h6><div>{{ eventTime(dossier.endRequestedAt) }}</div>
+              </template>
               <h6>{{ t('book_ai_call_review.detail.ended') }}&nbsp;:</h6><div>{{ detail.endedAt || '-' }}</div>
+              <h6>{{ t('book_ai_call_review.detail.lang') }}&nbsp;:</h6><div>{{ languages || '-' }}</div>
               <h6>{{ t('book_ai_call_review.detail.turns') }}&nbsp;:</h6><div>{{ detail.customerTurns ?? '-' }}</div>
               <h6>{{ t('book_ai_call_review.detail.review_status') }}&nbsp;:</h6>
               <div :style="{color: reviewStatus?.color}">{{ reviewStatus?.name || '-' }}</div>
@@ -72,7 +98,7 @@
             </div>
             <div v-else class="review-label q-mt-xs">{{ reviewStatus?.name }}</div>
             <div v-if="detail.reviewError" class="q-mt-xs text-negative review-text">{{ detail.reviewError }}</div>
-            <div v-if="detail.judgeModel" class="q-mt-xs review-label">{{ detail.judgeModel }}<span v-if="detail.reviewedAt"> · {{ detail.reviewedAt }}</span></div>
+            <div v-if="detail.judgeModel" class="q-mt-xs review-label">{{ detail.judgeModel }}<span v-if="detail.criteriaVersion"> · {{ detail.criteriaVersion }}</span><span v-if="detail.reviewedAt"> · {{ detail.reviewedAt }}</span></div>
             <div v-if="tags.length" class="q-mt-xs">
               <q-chip v-for="tag in tags" :key="tag" dense outline size="sm">{{ tag }}</q-chip>
             </div>
@@ -117,14 +143,15 @@
 import {computed, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useGlobalStateStore} from '@/utils/global-state.js'
-import {AiCallReviewOpsStatusEnum, AiCallReviewStatusEnum, AiCallReviewSeverityEnum} from '@/constants/enums/book.js'
+import {AiCallLangEnum, AiCallReviewOpsStatusEnum, AiCallReviewStatusEnum, AiCallReviewSeverityEnum} from '@/constants/enums/book.js'
 import {receptionTimeline, storeClockOffset, turnNumber} from '@/utils/reception-timeline.js'
+import CaskDatePicker from '@/ui/components/CaskDatePicker.vue'
 import ReceptionMediaDialog from '@/ui/components/ReceptionMediaDialog.vue'
 import CaskComplexTable from '@/ui/components/CaskComplexTable.vue'
 import {tableReceptionReview} from '@/tables/book.js'
 import ReviewOpsDialog from '@/ui/components/ReviewOpsDialog.vue'
 import CaskDialogJudgment from '@/ui/components/CaskDialogJudgment.vue'
-import {reviewList, reviewDetail, reviewEditForm, reviewSave, reviewRejudge} from '@/api/receptionReview.js'
+import {reviewList, reviewDevices, reviewDetail, reviewEditForm, reviewSave, reviewRejudge} from '@/api/receptionReview.js'
 
 const {t} = useI18n()
 const auth = useGlobalStateStore()
@@ -143,13 +170,37 @@ function onOperation(name, row) {
   if (name === 'detail' && canDetail.value) openDetail(row)
   if (name === 'ops' && canUpdate.value) editor.value.open(row)
 }
-const filter = ref(null), editor = ref(null), detail = ref(null), confirmRejudge = ref(false)
+const devices = ref([])
+const reasons = ['button','idle','ai','translate','debug','restart','core-gone','bye','unknown']
+function endLabel(reason) {
+  return t('reception_review.end.' + (reasons.includes(reason) ? reason : 'unknown'))
+}
+const dates = [
+  {key:'startDateStr', label:'book_ai_call_review.label.start_date'},
+  {key:'endDateStr', label:'book_ai_call_review.label.end_date'},
+]
+const filters = computed(() => [
+  {key:'deviceId', label:t('reception_review.device'), options:devices.value.map(d => ({
+    label:[d.storeName, d.name || d.id].filter(Boolean).join(' · '), value:d.id
+  }))},
+  {key:'reviewStatus', label:t('book_ai_call_review.label.review_status'), options:AiCallReviewStatusEnum.toSelectForm()},
+  {key:'pass', label:t('book_ai_call_review.label.pass'), options:[true,false].map(value => ({label:verdict(value), value}))},
+  {key:'severity', label:t('book_ai_call_review.detail.severity'), options:AiCallReviewSeverityEnum.toSelectForm()},
+  {key:'endedBy', label:t('book_ai_call_review.label.ended_by'), options:reasons.map(value => ({label:endLabel(value), value}))},
+  {key:'opsStatus', label:t('book_ai_call_review.label.ops_status'), options:statusOptions.value},
+])
+const blank = () => ({startDateStr:'',endDateStr:''})
+function clearSearch() { filter.value = blank(); search() }
+const filter = ref(blank()), editor = ref(null), detail = ref(null), confirmRejudge = ref(false)
 const rows = ref([])
 const pagination = ref({pageNo:1, pageSize:10, dataSum:0, inLoading:false})
 const displayRows = computed(() => rows.value.map(row => {
   const reviewed = AiCallReviewStatusEnum.fromCode(row.reviewStatus)
   const handled = AiCallReviewOpsStatusEnum.fromCode(row.opsStatus)
-  return {...row, passName:verdict(row.pass), passNameWebColorName:passColor(row.pass),
+  const severity = AiCallReviewSeverityEnum.fromCode(row.severity)
+  return {...row, deviceName:row.deviceName || row.deviceId || '-', endedByName:endLabel(row.endedBy),
+    severityName:severity?.name || '—', severityNameWebColorName:severity?.color,
+    passName:verdict(row.pass), passNameWebColorName:passColor(row.pass),
     reviewStatusName:reviewed?.name, reviewStatusNameWebColorName:reviewed?.color,
     opsStatusName:handled?.name, opsStatusNameWebColorName:handled?.color}
 }))
@@ -158,11 +209,39 @@ function passColor(pass) {
 }
 const dossier = computed(() => JSON.parse(detail.value?.dossier || '{}'))
 const events = computed(() => dossier.value.events || [])
-const timeline = computed(() => receptionTimeline(events.value, dossier.value.incomplete))
+const missingReports = computed(() => events.value.some(e =>
+  e.kind === 'system' && e.text === 'playback-reports-incomplete'))
+const languages = computed(() => {
+  const names = [dossier.value.lang || detail.value?.lang]
+  for (const e of events.value) {
+    const next = e.kind === 'system' && /^language (auto|button) \w+ -> (\w+)$/.exec(e.text)?.[2]
+    if (next && next !== names.at(-1)) names.push(next)
+  }
+  return names.filter(Boolean).map(lang => AiCallLangEnum.fromCode(lang)?.name || lang).join(' → ')
+})
+const timeline = computed(() => receptionTimeline(events.value))
 const reviewStatus = computed(() => AiCallReviewStatusEnum.fromCode(detail.value?.reviewStatus))
 const opsStatus = computed(() => AiCallReviewOpsStatusEnum.fromCode(detail.value?.opsStatus))
 const clockOffset = computed(() => storeClockOffset(detail.value, dossier.value))
 
+function partialLabel(line) {
+  const info = [t('reception_review.partial')]
+  if (line.playedMs) info.push(line.playedMs + ' ms')
+  if (line.text) info.push(t('reception_review.estimate'))
+  if (['replaced','interrupt','translation','audio-error','ended'].includes(line.cause))
+    info.push(t('reception_review.cut.' + line.cause))
+  return info.join(' · ')
+}
+function sttLabel(stt) {
+  const info = [stt.provider === 'qwen' ? 'Qwen3-ASR' : 'SVNano',
+    t('reception_review.recognition', {ms:stt.ms, audio:stt.audioMs})]
+  if (stt.provider !== 'qwen') {
+    const reason = ['timeout', 'http_429', 'unconfigured', 'request_error', 'silence', 'empty'].includes(stt.reason)
+      ? t('reception_review.fallback.' + stt.reason) : stt.reason
+    info.push(t('reception_review.local_reason') + ' ' + reason)
+  }
+  return info.join(' · ')
+}
 function issueTime(problem) {
   if (problem.turn == null) return null
   return events.value.find(event => turnNumber(event.turn) === turnNumber(problem.turn))?.at
@@ -182,7 +261,9 @@ async function request({pageNo, pageSize}) {
   const current = ++sequence
   Object.assign(pagination.value, {pageNo, pageSize, inLoading:true})
   try {
-    const res = await reviewList({pageNo, pageSize, opsStatus:filter.value})
+    const {startDateStr, endDateStr, ...params} = filter.value
+    const res = await reviewList({pageNo, pageSize, ...params,
+      startDateStr:startDateStr || null, endDateStr:endDateStr || null})
     if (current !== sequence) return
     const page = res?.data?.data
     rows.value = page?.records || []
@@ -203,7 +284,10 @@ async function submitRejudge(confirmed) {
   if (detail.value && (await reviewRejudge(detail.value.id,detail.value.editVersion))?.data)
     await refresh(detail.value.id)
 }
-onMounted(search)
+onMounted(() => {
+  search()
+  reviewDevices().then(res => { devices.value = res?.data?.data || [] }).catch(() => { devices.value = [] })
+})
 </script>
 
 <style scoped lang="scss">
