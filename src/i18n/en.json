@@ -813,6 +813,27 @@
   },
 
   "reception_review": {
+    "quality": {
+      "title": "Quality",
+      "group": "Store / device / version",
+      "coverage": "Measured / visits",
+      "routes": "Cloud / fallback / local",
+      "errors": "Timeout / rate limit",
+      "run": "Longest fallback run",
+      "latency": "First reply P50 / P90 (n)",
+      "playback": "Cuts / errors / missing",
+      "scope": "All visits matching the filters. Speech counts include submitted utterances. Timeouts and rate limits are subsets of fallbacks. Runs are measured within a visit.",
+      "note": "First reply runs from detected speech end to playback of the first non-filler in that turn. Unreliable timing is excluded. Cuts and audio errors count sentences. Missing reports count visits. Legacy and incomplete visits only count towards total visits.",
+      "empty": "No matching visits",
+      "close": "Close",
+      "modelFirstMs": "First model response",
+      "modelMs": "Model total",
+      "turnMs": "Turn processing",
+      "tts": "Sentence {seq}, first audio including queue {ttsMs} ms",
+      "joined": "Recombined audio",
+      "vad": "Trailing silence {vadMs} ms · post-cut wait {waitMs} ms",
+      "answer": "First reply {replyMs} ms"
+    },
     "missing_reports": "Some playback reports are missing. Verify against the recording.",
     "fallback": {
       "timeout": "Cloud timeout",

@@ -49,14 +49,18 @@ export function receptionTimeline(events) {
   }
 
   const groups = [], seen = new Set()
-  let group, reply, stt
+  const recognitions = new Map()
+  let group, reply
   for (const event of events) {
     const {turn, kind, text, at, seq} = event
     const id = key(event)
     if (kind === 'system' && text.startsWith('stt ')) {
-      const match = /^stt (\w+) (\w+) ms=(\d+) audioMs=(\d+)$/.exec(text)
+      const match = /^stt (\w+) (\w+) ms=(\d+) audioMs=(\d+)(?: speechEndAt=(\d+) vadMs=(\d+) waitMs=(\d+) early=(true|false)(?: joined=(true))?)?$/.exec(text)
       if (match) {
-        stt = {provider: match[1], reason: match[2], ms: Number(match[3]), audioMs: Number(match[4])}
+        const stt = {provider: match[1], reason: match[2], ms: Number(match[3]), audioMs: Number(match[4])}
+        if (match[5]) Object.assign(stt, {speechEndAt:Number(match[5]), vadMs:Number(match[6]), waitMs:Number(match[7]), early:match[8]==='true'})
+        if (match[9]) stt.joined = true
+        recognitions.set(turn ?? null, stt)
         continue
       }
     }
@@ -111,11 +115,41 @@ export function receptionTimeline(events) {
       if (text.startsWith('tools ')) group.toolCount += text.slice(6).split(',').filter(Boolean).length
       continue
     }
+    const sttKey = recognitions.has(turn) ? turn : null
+    const stt = recognitions.get(sttKey)
     if (stt && (kind === 'customer' || kind === 'translation')) {
-      group.lines.push({...event, stt})
-      stt = null
+      group.lines.push({...event, stt, at: stt.speechEndAt ? stt.speechEndAt - stt.audioMs : at})
+      recognitions.delete(sttKey)
     } else group.lines.push(event)
     reply = null
+  }
+  const timing = new Map()
+  const missing = events.some(e => e.kind === 'system' && e.text === 'playback-reports-incomplete')
+  for (const group of groups) {
+    const id = group.turn
+    if (id == null) continue
+    if (!timing.has(id)) timing.set(id, {filler: new Set()})
+    const turn = timing.get(id)
+    const input = group.lines.find(line => line.kind === 'customer' && line.stt?.speechEndAt)
+    if (input) turn.stt = input.stt
+    for (const fact of group.facts) {
+      if (fact.kind !== 'system' || !fact.text.startsWith('timing {')) continue
+      try {
+        const data = JSON.parse(fact.text.slice(7))
+        fact.timing = data
+        if (data.filler) turn.filler.add(data.seq)
+      } catch { /* 保留旧版或截断的系统事实 */ }
+    }
+  }
+  if (!missing) {
+    for (const event of events) {
+      const turn = timing.get(event.turn)
+      if (turn?.stt && event.kind === 'system' && event.text === 'playback-started'
+          && event.seq != null && !turn.filler.has(event.seq)) {
+        const delay = event.at - turn.stt.speechEndAt
+        if (delay >= 0 && delay <= 3600000) turn.stt.replyMs = Math.min(turn.stt.replyMs ?? Infinity, delay)
+      }
+    }
   }
   return groups.filter(group => group.lines.length || group.facts.length)
 }

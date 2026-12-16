@@ -23,6 +23,8 @@
              :label="t('book_ai_call_review.button.query')" @click="search"/>
       <q-btn class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
              :label="t('book_ai_call_review.button.clear')" @click="clearSearch"/>
+      <q-btn class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
+             :loading="loadingQuality" :label="t('reception_review.quality.title')" @click="openQuality"/>
       <q-btn v-if="canMedia" class="q-ma-md shadow-2 component-full-btn-grow" no-caps push unelevated
              :label="t('reception_review.media.title')" @click="media.open()"/>
     </div>
@@ -30,6 +32,37 @@
                         :table-dynamic-data="pagination" :custom-table-operation="operations"
                         @operationClick="onOperation" @enterSearch="search" @toNewPage="request"/>
 
+    <q-dialog v-model="showQuality">
+      <q-card class="component-cask-dialog-judgement-std review-dialog">
+        <h5 class="review-dialog-title">{{ t('reception_review.quality.title') }}</h5>
+        <q-separator class="component-separator-base" inset spaced="1rem"/>
+        <div class="q-ma-md">
+          <p class="review-label">{{ t('reception_review.quality.scope') }}</p>
+          <q-markup-table v-if="quality.length" dense flat wrap-cells>
+            <thead><tr>
+              <th v-for="key in qualityKeys" :key="key" class="text-left">{{ t('reception_review.quality.' + key) }}</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="(q,i) in quality" :key="i">
+                <td>{{ q.storeName }} · {{ q.deviceName || '—' }}<br/>{{ q.version || '—' }}</td>
+                <td>{{ q.measured }} / {{ q.sessions }}</td>
+                <td>{{ q.measured ? q.qwen + ' / ' + q.fallback + ' / ' + q.local : '—' }}</td>
+                <td>{{ q.measured ? q.timeouts + ' / ' + q.limited : '—' }}</td>
+                <td :class="{'text-negative':q.maxRun >= 3}">{{ q.measured ? q.maxRun : '—' }}</td>
+                <td>{{ q.replies ? q.p50 + ' / ' + q.p90 + ' ms (' + q.replies + ')' : '—' }}</td>
+                <td>{{ q.measured ? q.cuts + ' / ' + q.audioErrors + ' / ' + q.missing : '—' }}</td>
+              </tr>
+            </tbody>
+          </q-markup-table>
+          <div v-else>{{ t('reception_review.quality.empty') }}</div>
+          <p class="review-label q-mt-md">{{ t('reception_review.quality.note') }}</p>
+        </div>
+        <q-card-actions align="right">
+          <q-btn v-close-popup no-caps push unelevated class="q-ma-md shadow-2 component-full-btn-grow"
+                 :label="t('reception_review.quality.close')"/>
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
     <q-dialog :model-value="!!detail" transition-show="fade" transition-hide="fade" @hide="detail = null">
       <q-card v-if="detail" class="component-cask-dialog-judgement-std review-dialog">
         <h5 class="review-dialog-title">{{ t('reception_review.detail') }}</h5>
@@ -63,7 +96,7 @@
                 <div v-for="(fact, j) in group.facts" :key="j" class="review-facts q-ml-sm q-mt-xs">
                   <span class="q-mr-sm">{{ eventTime(fact.at) }}</span>
                   <span v-if="fact.kind !== 'system'" class="q-mr-xs">{{ t('reception_review.events.' + fact.kind) }}</span>
-                  <span class="review-text">{{ fact.text === 'playback-interrupted' ? t('book_ai_call_review.detail.cut_tag') : fact.text }}</span>
+                  <span class="review-text">{{ factLabel(fact) }}</span>
                 </div>
               </q-expansion-item>
             </div>
@@ -106,6 +139,13 @@
             <div v-if="detail.did" class="q-mt-sm review-line">
               <span class="review-label">{{ t('book_ai_call_review.detail.did') }}: </span>
               <span class="review-text">{{ detail.did }}</span>
+            </div>
+            <div v-if="checks.length" class="q-mt-sm">
+              <div class="review-label">{{ t('book_ai_call_review.detail.checks') }}</div>
+              <div v-for="(note, i) in checks" :key="i" class="review-line">
+                <span v-if="note.turn != null" class="review-turn">[{{ note.turn }}]</span>
+                <span class="review-text">{{ note.note }}</span>
+              </div>
             </div>
             <div v-if="problems.length" class="q-mt-sm">
               <div class="review-label">{{ t('book_ai_call_review.detail.problems') }}</div>
@@ -151,7 +191,7 @@ import CaskComplexTable from '@/ui/components/CaskComplexTable.vue'
 import {tableReceptionReview} from '@/tables/book.js'
 import ReviewOpsDialog from '@/ui/components/ReviewOpsDialog.vue'
 import CaskDialogJudgment from '@/ui/components/CaskDialogJudgment.vue'
-import {reviewList, reviewDevices, reviewDetail, reviewEditForm, reviewSave, reviewRejudge} from '@/api/receptionReview.js'
+import {reviewQuality, reviewList, reviewDevices, reviewDetail, reviewEditForm, reviewSave, reviewRejudge} from '@/api/receptionReview.js'
 
 const {t} = useI18n()
 const auth = useGlobalStateStore()
@@ -171,6 +211,24 @@ function onOperation(name, row) {
   if (name === 'ops' && canUpdate.value) editor.value.open(row)
 }
 const devices = ref([])
+const quality = ref([]), showQuality = ref(false), loadingQuality = ref(false)
+const qualityKeys = ['group','coverage','routes','errors','run','latency','playback']
+async function openQuality() {
+  loadingQuality.value = true
+  try {
+    const res = await reviewQuality({...filter.value})
+    quality.value = res?.data?.data || []
+    showQuality.value = true
+  } finally { loadingQuality.value = false }
+}
+function factLabel(fact) {
+  if (fact.text === 'playback-interrupted') return t('book_ai_call_review.detail.cut_tag')
+  if (!fact.timing) return fact.text
+  const timing = fact.timing
+  if (timing.ttsMs != null) return t('reception_review.quality.tts', timing)
+  return ['modelFirstMs','modelMs','turnMs'].filter(k => timing[k] >= 0)
+    .map(k => t('reception_review.quality.' + k) + ' ' + timing[k] + ' ms').join(' · ')
+}
 const reasons = ['button','idle','ai','translate','debug','restart','core-gone','bye','unknown']
 function endLabel(reason) {
   return t('reception_review.end.' + (reasons.includes(reason) ? reason : 'unknown'))
@@ -235,6 +293,9 @@ function partialLabel(line) {
 function sttLabel(stt) {
   const info = [stt.provider === 'qwen' ? 'Qwen3-ASR' : 'SVNano',
     t('reception_review.recognition', {ms:stt.ms, audio:stt.audioMs})]
+  if (stt.joined) info.push(t('reception_review.quality.joined'))
+  if (stt.vadMs != null) info.push(t('reception_review.quality.vad', stt))
+  if (stt.replyMs != null) info.push(t('reception_review.quality.answer', stt))
   if (stt.provider !== 'qwen') {
     const reason = ['timeout', 'http_429', 'unconfigured', 'request_error', 'silence', 'empty'].includes(stt.reason)
       ? t('reception_review.fallback.' + stt.reason) : stt.reason
@@ -254,6 +315,7 @@ function eventTime(at) {
 function verdict(pass) {
   return pass == null ? '—' : t('book_ai_call_review.' + (pass ? 'pass_true' : 'pass_false'))
 }
+const checks = computed(() => JSON.parse(detail.value?.checks || '[]'))
 const tags = computed(() => JSON.parse(detail.value?.tags || '[]'))
 const problems = computed(() => JSON.parse(detail.value?.problems || '[]'))
 let sequence = 0

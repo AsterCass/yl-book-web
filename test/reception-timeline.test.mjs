@@ -48,3 +48,16 @@ test('stt stays on customer line, store offset accepts both precisions and rejec
   assert.equal(storeClockOffset({startedAt:'2026-12-14 15:39',endedAt:'2026-12-14 16:39'},
     {startedAt, endedAt:startedAt+1000}), null)
 })
+
+test('voice start for replay and the first non-filler response are matched by turn', () => {
+  const events = [e('system','stt qwen ok ms=401 audioMs=700 speechEndAt=1000 vadMs=608 waitMs=207 early=true'),
+    e('customer','现在能约吗'),e('system','timing {"ttsMs":150,"seq":1,"filler":true}'),
+    {...e('system','playback-started',1),at:1970},e('playback','请稍等',1),
+    e('system','playback-started',1,'t2'),{...e('system','playback-started',2),at:3700}]
+  const line=lines(events)[0]
+  assert.equal(line.at,300)
+  assert.equal(line.stt.replyMs,2700)
+  assert.equal(line.stt.waitMs,207)
+  assert.equal(lines([{...events[0],text:events[0].text+' joined=true'},...events.slice(1)])[0].stt.joined,true)
+  assert.equal(lines([...events,e('system','playback-reports-incomplete')])[0].stt.replyMs,undefined)
+})

@@ -1,6 +1,7 @@
 import {serviceShiro} from '@/utils/request.js'
 
 const base = '/book/reception-review'
+export const reviewQuality = params => serviceShiro.get(base + '/quality', {params})
 export const reviewList = params => serviceShiro.get(base + '/list', {params})
 export const reviewDetail = id => serviceShiro.get(base + '/' + encodeURIComponent(id))
 export const reviewEditForm = id => serviceShiro.get(base + '/ops/' + encodeURIComponent(id))
