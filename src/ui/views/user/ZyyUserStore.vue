@@ -67,7 +67,8 @@
                               upsertAddressZh = row.addressZh
                               upsertDirectionsEn = (row.directions && row.directions.en) || ''
                               upsertDirectionsZh = (row.directions && row.directions.zh) || ''
-                              upsertAiPrompt = row.aiPrompt || ''
+                              storePrompts.ai_prompt = row.aiPrompt || ''
+                              storePrompts.reception_ai_prompt = row.receptionAiPrompt || ''
                               upsertPhone = row.phone
                               upsertAiPhone = row.aiPhone
                               upsertOutboundPhone = row.outboundPhone
@@ -178,20 +179,23 @@
             </div>
           </div>
 
-          <!-- 门店的 AI 提示词（后端存 yl_store.meta.aiPrompt.text）：原样接进本店电话 AI 与一体机（2026-11-05 起共用）的系统提示。只能输入英文——
-               英文通话的提示词里不能有汉字；输入时就把非英文字符滤掉（见 onAiPromptInput），后端同样拦汉字、限 2000 字 -->
-          <h6 v-if="!isNew" style="white-space: nowrap; margin-left: 12px!important; align-self: flex-start;">{{
-              $t('user_store.upsert.field.ai_prompt')
-            }}&nbsp;:</h6>
-          <div v-if="!isNew">
-            <q-input ref="aiPromptInput" :model-value="upsertAiPrompt" @update:model-value="onAiPromptInput"
-                     type="textarea" borderless maxlength="2000" counter
-                     class="component-outline-input-textarea-grow ai-prompt-textarea"
-                     :placeholder="t('user_store.placeholder.ai_prompt')"/>
-            <div class="q-mt-xs" style="opacity: 0.5; font-size: 0.85rem; max-width: 24rem">
-              {{ $t('user_store.upsert.ai_prompt_hint') }}
-            </div>
-          </div>
+          <template v-if="!isNew">
+            <template v-for="field in promptFields" :key="field">
+              <h6 style="white-space: nowrap; margin-left: 12px!important; align-self: flex-start;">{{
+                  $t('user_store.upsert.field.' + field)
+                }}&nbsp;:</h6>
+              <div>
+                <q-input :ref="el => promptInputs[field] = el" :model-value="storePrompts[field]"
+                         @update:model-value="onAiPromptInput(field, $event)"
+                         type="textarea" borderless maxlength="2000" counter
+                         class="component-outline-input-textarea-grow ai-prompt-textarea"
+                         :placeholder="t('user_store.placeholder.' + field)"/>
+                <div class="q-mt-xs" style="opacity: 0.5; font-size: 0.85rem; max-width: 24rem">
+                  {{ $t('user_store.upsert.' + field + '_hint') }}
+                </div>
+              </div>
+            </template>
+          </template>
 
           <h6 v-if="!isNew" style="white-space: nowrap; margin-left: 12px!important;">{{
               $t('user_store.upsert.field.phone')
@@ -698,9 +702,10 @@ const upsertAddressZh = ref("")
 // 到店路线（电话 AI 用）：中英文各一段；仅编辑时可维护，创建不提供该字段
 const upsertDirectionsEn = ref("")
 const upsertDirectionsZh = ref("")
-// 电话 AI 的门店自定义提示词（只能英文）；仅编辑时可维护
-const upsertAiPrompt = ref("")
-const aiPromptInput = ref(null)
+// 各渠道独立加载、校验和清空，旧门店不从电话复制数字人提示词。
+const promptFields = ['ai_prompt', 'reception_ai_prompt']
+const storePrompts = ref({ai_prompt: '', reception_ai_prompt: ''})
+const promptInputs = {}
 
 /**
  * 只留英文键盘打得出的字符：可见 ASCII、换行、Tab。从文档粘进来的英文常带弯引号、长短破折号、省略号、特殊空格，
@@ -721,10 +726,10 @@ function toEnglishOnly(text) {
 // 去掉了非英文字符时提示一下（连续输入时 3 秒内只提示一次）
 let aiPromptWarnedAt = 0
 
-function onAiPromptInput(value) {
+function onAiPromptInput(field, value) {
   const raw = String(value ?? '')
   const clean = toEnglishOnly(raw)
-  upsertAiPrompt.value = clean
+  storePrompts.value[field] = clean
   if (clean === raw) {
     return
   }
@@ -733,7 +738,7 @@ function onAiPromptInput(value) {
     notifyTopWarning(t('user_store.upsert.ai_prompt_english_only'))
   }
   // 滤掉后若与上一次的值相同，QInput 不会重渲染，输入框里还留着刚打的字：直接改原生元素，光标放回原处
-  const el = aiPromptInput.value && aiPromptInput.value.getNativeElement && aiPromptInput.value.getNativeElement()
+  const el = promptInputs[field]?.getNativeElement?.()
   const caret = el && typeof el.selectionStart === 'number' ? toEnglishOnly(raw.slice(0, el.selectionStart)).length : null
   nextTick(() => {
     if (!el || el.value === clean) {
@@ -908,7 +913,7 @@ function clearUpsertParam() {
   upsertAddressZh.value = ""
   upsertDirectionsEn.value = ""
   upsertDirectionsZh.value = ""
-  upsertAiPrompt.value = ""
+  for (const field of promptFields) storePrompts.value[field] = ''
   upsertPhone.value = ""
   upsertAiPhone.value = ""
   upsertOutboundPhone.value = ""
@@ -1033,7 +1038,8 @@ function upsertData() {
         zh: upsertDirectionsZh.value,
       },
       // 空串 = 清空（后端 null 才视为不修改）
-      aiPrompt: toEnglishOnly(upsertAiPrompt.value),
+      aiPrompt: toEnglishOnly(storePrompts.value.ai_prompt),
+      receptionAiPrompt: toEnglishOnly(storePrompts.value.reception_ai_prompt),
       classPass: {
         email: upsertClassPassEmail.value,
         // 编辑态已带回原值，留空就是操作者真的要清空（后端空串=清空、null=不变）
