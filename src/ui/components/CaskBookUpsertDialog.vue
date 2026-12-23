@@ -21,6 +21,7 @@
         <h6 class="cask-litter-title-asterisk" style="white-space: nowrap; align-self: flex-start;">
           {{ $t('book_booking.upsert.field.source') }}&nbsp;:</h6>
         <q-select v-model="upsertSource" :menu-offset="[0, 5]" :options="sourceOptions"
+                  :option-disable="option => option?.value === BookSourceEnum.GOOGLE_AD.code"
                   class="component-outline-input-grow"
                   dropdown-icon="fa-solid fa-caret-down" emit-value map-options menu-anchor="bottom start"
                   @update:model-value="onSourceChange"
@@ -291,8 +292,9 @@ function populate() {
   // staffId 兜底仅限编辑——「复制预约」也是 isNew 且带着源单 staffId，不该被硬指定成同一人
   upsertAssignedStaffId.value = (b && b.assignedStaffId) ? b.assignedStaffId
       : ((!props.isNew && b && b.staffId) ? b.staffId : null)
-  // 来源不设默认值：新增必须显式选择（保存时校验）
-  upsertSource.value = b && b.source != null ? b.source : null
+  // 编辑时保留已归因的来源，复制建单时必须重新选择，避免把广告归因带到新单。
+  const source = b?.source ?? null
+  upsertSource.value = props.isNew && Number(source) === BookSourceEnum.GOOGLE_AD.code ? null : source
   upsertRemark.value = b && b.remark ? b.remark : ''
   // 复制预约（isNew）不带：顾客备注只能由顾客渠道写
   customerRemark.value = !props.isNew && b && b.customerRemark ? b.customerRemark : ''
