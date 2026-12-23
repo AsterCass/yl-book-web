@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:aws": "vite build --mode aws --outDir dist-aws",
     "preview": "vite preview"
   },
   "dependencies": {
