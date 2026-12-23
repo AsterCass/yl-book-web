@@ -75,6 +75,8 @@
                               upsertGoogleReviewUrl = row.googleReviewUrl || ''
                               upsertDesc = row.description
                               upsertGoogleCalendarIdList = row.googleCalendarIdList || []
+                              campaignIds = [...(row.googleAdsCampaignIdList || [])]
+                              initialCampaignIds = campaignIds.join(',')
                               upsertRestEnabled = !!(row.restBreak && row.restBreak.enabled)
                               upsertRestContinuous = (row.restBreak && row.restBreak.continuousMinutes) || ''
                               upsertRestBreak = (row.restBreak && row.restBreak.breakMinutes) || ''
@@ -247,42 +249,21 @@
           <q-input v-if="!isNew" v-model="upsertDesc" class="component-outline-input-grow" dense outlined
                    :placeholder="t('user_store.placeholder.optional')"/>
 
-          <!-- 门店自身谷歌日历列表（仅编辑态）：逐条添加/删除，样式同技能别名维护；
-               门店 block 时除各雇员日历外同时屏蔽这些日历。放左列基础信息末尾，右列只留配置块 -->
-          <h6 v-if="!isNew" style="white-space: nowrap; margin-left: 12px!important; align-self: flex-start;">{{
-              $t('user_store.upsert.field.google_calendar_ids')
-            }}&nbsp;:</h6>
-          <div v-if="!isNew">
-            <div class="q-mb-xs" style="opacity: 0.5; font-size: 0.85rem; max-width: 24rem">
-              {{ $t('user_store.upsert.google_calendar_ids_hint') }}
-            </div>
-            <q-btn no-caps unelevated class="component-none-btn-mini-grow"
-                   @click="addCalendarIdItem">
-              <div class="row items-center justify-center">
-                <q-icon name="fa-solid fa-plus" size="0.9rem"/>
-                <div class="q-ml-xs" style="font-size: 0.85rem">
-                  {{ $t('user_store.upsert.google_calendar_ids_add') }}
-                </div>
-              </div>
-            </q-btn>
+          <StoreIdListInput v-model="campaignIds" inputmode="numeric"
+                            :label="t('user_store.ads_campaigns.label')"
+                            :hint="t('user_store.ads_campaigns.hint')"
+                            :add-label="t('user_store.ads_campaigns.add')"
+                            :empty-label="t('user_store.ads_campaigns.empty')"
+                            :remove-label="t('user_store.ads_campaigns.remove')"
+                            :placeholder="t('user_store.ads_campaigns.placeholder')"/>
 
-            <div v-if="upsertGoogleCalendarIdList.length === 0" class="q-mt-xs"
-                 style="opacity: .5; font-size: .75rem;">
-              {{ $t('user_store.upsert.google_calendar_ids_empty') }}
-            </div>
-
-            <div v-for="(calValue, calIndex) in upsertGoogleCalendarIdList" :key="calIndex"
-                 class="row items-center q-mt-xs" style="gap: .5rem;">
-              <q-input v-model="upsertGoogleCalendarIdList[calIndex]" class="component-outline-input-long-grow"
-                       dense outlined :placeholder="t('user_store.placeholder.google_calendar_ids')"/>
-              <q-btn no-caps unelevated class="component-none-btn-grow" @click="removeCalendarIdItem(calIndex)">
-                <div class="row items-center">
-                  <q-icon name="fa-solid fa-trash" size="1rem"/>
-                </div>
-              </q-btn>
-            </div>
-          </div>
-
+          <StoreIdListInput v-if="!isNew" v-model="upsertGoogleCalendarIdList"
+                            :label="t('user_store.upsert.field.google_calendar_ids')"
+                            :hint="t('user_store.upsert.google_calendar_ids_hint')"
+                            :add-label="t('user_store.upsert.google_calendar_ids_add')"
+                            :empty-label="t('user_store.upsert.google_calendar_ids_empty')"
+                            :remove-label="t('user_store.remove_calendar')"
+                            :placeholder="t('user_store.placeholder.google_calendar_ids')"/>
 
           <!-- 新建专属：时区与初始管理员。留在左列同一个 grid 里，
                标签列宽才与上面的基础字段一致（各自独立 grid 会各算各的 max-content） -->
@@ -667,6 +648,7 @@
 
 
 <script setup>
+import StoreIdListInput from "./StoreIdListInput.vue";
 import {nextTick, onMounted, ref, watch} from "vue";
 import {notifyTopPositive, notifyTopWarning} from "@/utils/notification-tools.js";
 import {useI18n} from 'vue-i18n'
@@ -757,6 +739,8 @@ const upsertOutboundPhone = ref("")
 // Google 评价链接（服务评价邮件与评价短信都只用它）；空=用站内问卷链接
 const upsertGoogleReviewUrl = ref("")
 const upsertDesc = ref("")
+const campaignIds = ref([])
+const initialCampaignIds = ref('')
 // 门店自身谷歌日历 id 列表（门店 block 时一并屏蔽）；仅编辑时可维护，创建不提供该字段
 const upsertGoogleCalendarIdList = ref([])
 // 雇员休息规则。三个数值互相制约（休息时长必须大于可忽略间隙），故整块提交、由后端统一校验
@@ -832,14 +816,6 @@ function testClassPass() {
   }).finally(() => {
     classPassTesting.value = false
   })
-}
-
-function addCalendarIdItem() {
-  upsertGoogleCalendarIdList.value.push('')
-}
-
-function removeCalendarIdItem(calIndex) {
-  upsertGoogleCalendarIdList.value.splice(calIndex, 1)
 }
 
 // 资源位与门店字段是两个独立接口：用签名比对，无改动就不发资源保存请求，
@@ -919,6 +895,8 @@ function clearUpsertParam() {
   upsertOutboundPhone.value = ""
   upsertGoogleReviewUrl.value = ""
   upsertDesc.value = ""
+  campaignIds.value = []
+  initialCampaignIds.value = ''
   upsertGoogleCalendarIdList.value = []
   upsertRestEnabled.value = false
   upsertRestContinuous.value = ""
@@ -958,6 +936,13 @@ function upsertData() {
     return;
   }
 
+  const ids = campaignIds.value.map(id => id.trim()).filter(Boolean)
+  if (ids.some(id => !/^[1-9][0-9]{0,19}$/.test(id)) || new Set(ids).size !== ids.length) {
+    notifyTopWarning(t('user_store.ads_campaigns.invalid'))
+    return
+  }
+  const campaignFields = ids.join(',') === initialCampaignIds.value ? {} : {googleAdsCampaignIdList: ids}
+
   if (isNew.value) {
     if (!upsertAdminMail.value || !upsertAdminRoleName.value || !upsertAdminRoleCode.value) {
       notifyTopWarning(t('validation.insufficient_parameters'))
@@ -974,6 +959,7 @@ function upsertData() {
       outboundPhone: upsertOutboundPhone.value,
       // 传空串=清空（后端 null 才视为不修改）
       googleReviewUrl: upsertGoogleReviewUrl.value,
+      ...campaignFields,
       description: upsertDesc.value,
       timezone: upsertTimezone.value ? upsertTimezone.value.value : null,
       adminMail: upsertAdminMail.value,
@@ -1006,6 +992,7 @@ function upsertData() {
       outboundPhone: upsertOutboundPhone.value,
       // 传空串=清空（后端 null 才视为不修改）
       googleReviewUrl: upsertGoogleReviewUrl.value,
+      ...campaignFields,
       description: upsertDesc.value,
       // 始终传数组=整体覆盖：空数组即清空（后端 null 才视为不修改）
       googleCalendarIdList: upsertGoogleCalendarIdList.value,
